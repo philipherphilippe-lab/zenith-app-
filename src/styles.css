@@ -44,3 +44,6 @@ button { border: 0; cursor: pointer; color: inherit; } a { color: inherit; text-
 .feed-card > strong { font-size: 13px; }.feed-card > small { margin-top: 3px; color: var(--muted); font-size: 9px; }.feed-card > p { margin: 13px 0 8px; color: var(--cyan); font-family: 'DM Mono'; font-size: 8px; line-height: 1.4; }
 .feed-detail { padding-top: 8px; border-top: 1px solid var(--line); color: var(--muted); font-size: 9px; line-height: 1.4; display: flex; gap: 7px; justify-content: space-between; }.feed-detail span { color: var(--cyan); font-size: 13px; }
 @media (max-width: 720px) { .feed-section { margin-bottom: 37px; }.feed-grid { grid-template-columns: 1fr; }.feed-card { min-height: auto; }.feed-card-top { margin-bottom: 9px; }.feed-count { font-size: 8px; } }
+
+.brand-oneplus { background: rgba(232, 240, 248, .12); color: #e3edf8; }
+.brand-lenovo { background: rgba(231, 74, 67, .16); color: #ff8c86; }

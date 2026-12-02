@@ -96,6 +96,54 @@ const updates = [
     changes: ['Pilotes système', 'Fiabilité du démarrage', 'Compatibilité matérielle'],
     source: 'https://learn.microsoft.com/surface/manage-surface-driver-and-firmware-updates',
     sourceName: 'Microsoft Surface support'
+  },
+  {
+    id: 'xiaomi-tablet-security-2026',
+    brand: 'Xiaomi',
+    model: 'Tablettes Xiaomi · référentiel sécurité',
+    kind: 'Tablette',
+    version: 'Centre de sécurité · publication à vérifier',
+    date: '2026-12-02',
+    size: '—',
+    security: 'À confirmer',
+    status: 'review',
+    tags: ['Xiaomi Security', 'Référentiel'],
+    summary: 'Le centre de sécurité Xiaomi couvre les smartphones et tablettes. La version exacte dépend du modèle et de la région.',
+    changes: ['Source officielle Xiaomi reliée', 'Compatibilité à vérifier par modèle', 'Aucun téléchargement automatique'],
+    source: 'https://trust.mi.com/misrc/updates',
+    sourceName: 'Xiaomi Security Updates'
+  },
+  {
+    id: 'oneplus-tablet-security-2026',
+    brand: 'OnePlus',
+    model: 'OnePlus Pad · référentiel sécurité',
+    kind: 'Tablette',
+    version: 'Product Security Update Period · 3 ans minimum',
+    date: '2026-12-02',
+    size: '—',
+    security: 'À confirmer',
+    status: 'review',
+    tags: ['OnePlus Security', 'Politique'],
+    summary: 'OnePlus publie sa période minimale de correctifs pour les smartphones et tablettes. La disponibilité réelle dépend du modèle et de la région.',
+    changes: ['Politique de support officielle', 'Vérification du produit requise', 'Aucun firmware d’une autre marque'],
+    source: 'https://www.oneplus.com/uk/psti',
+    sourceName: 'OnePlus Product Security Update Period'
+  },
+  {
+    id: 'lenovo-yoga-tab-2026',
+    brand: 'Lenovo',
+    model: 'Yoga Tab Plus',
+    kind: 'Tablette',
+    version: 'Android 17 · plan OTA 2026 Q3',
+    date: '2026-09-30',
+    size: '—',
+    security: 'À confirmer',
+    status: 'review',
+    tags: ['OTA', 'Matrice Lenovo'],
+    summary: 'Lenovo publie une matrice par modèle avec les plans Android et la fin du support sécurité. La région et la variante doivent être contrôlées.',
+    changes: ['Plan de mise à niveau par modèle', 'Date et région à confirmer', 'Sauvegarde recommandée avant OTA'],
+    source: 'https://support.lenovo.com/gb/en/solutions/ht501098',
+    sourceName: 'Lenovo Android Upgrade Matrix'
   }
 ];
 
@@ -126,6 +174,33 @@ const officialFeeds = [
     detail: 'Correctifs Pixel et disponibilité par appareil',
     status: 'Connecté',
     source: 'https://support.google.com/pixelphone/thread/477214134/google-pixel-update-november-2026?hl=en'
+  },
+  {
+    brand: 'Xiaomi',
+    code: 'X',
+    cadence: 'Centre de sécurité Xiaomi',
+    last: 'Smartphones et tablettes · référentiel',
+    detail: 'Bulletins de sécurité et liens vers les ressources Xiaomi',
+    status: 'Connecté',
+    source: 'https://trust.mi.com/misrc/updates'
+  },
+  {
+    brand: 'OnePlus',
+    code: 'O',
+    cadence: 'Product Security Update Period',
+    last: 'Tablettes · 3 ans minimum',
+    detail: 'Période officielle de support et portail de sécurité OnePlus',
+    status: 'Connecté',
+    source: 'https://www.oneplus.com/uk/psti'
+  },
+  {
+    brand: 'Lenovo',
+    code: 'L',
+    cadence: 'Matrice de mise à niveau Android',
+    last: 'Yoga Tab Plus · Android 17 prévu 2026 Q3',
+    detail: 'Plans OTA par modèle et fin de maintenance sécurité',
+    status: 'Connecté',
+    source: 'https://support.lenovo.com/gb/en/solutions/ht501098'
   }
 ];
 
@@ -257,7 +332,7 @@ function updateCard(item) {
 }
 
 function feedSection(label, title) {
-  return `<section class="feed-section"><div class="section-heading feed-heading"><div><div class="eyebrow small">${label}</div><h2>${title}</h2></div><span class="feed-count"><span class="live-dot"></span> ${officialFeeds.length}/3 opérationnels</span></div><div class="feed-grid">${officialFeeds.map((feed) => `<a class="feed-card" href="${esc(feed.source)}" target="_blank" rel="noopener noreferrer"><div class="feed-card-top"><span class="feed-logo brand-${feed.brand.toLowerCase()}">${feed.code}</span><span class="feed-status"><i></i>${feed.status}</span></div><strong>${feed.brand}</strong><small>${feed.cadence}</small><p>${feed.last}</p><div class="feed-detail">${feed.detail}<span>↗</span></div></a>`).join('')}</div></section>`;
+  return `<section class="feed-section"><div class="section-heading feed-heading"><div><div class="eyebrow small">${label}</div><h2>${title}</h2></div><span class="feed-count"><span class="live-dot"></span> ${officialFeeds.length}/${officialFeeds.length} opérationnels</span></div><div class="feed-grid">${officialFeeds.map((feed) => `<a class="feed-card" href="${esc(feed.source)}" target="_blank" rel="noopener noreferrer"><div class="feed-card-top"><span class="feed-logo brand-${feed.brand.toLowerCase()}">${feed.code}</span><span class="feed-status"><i></i>${feed.status}</span></div><strong>${feed.brand}</strong><small>${feed.cadence}</small><p>${feed.last}</p><div class="feed-detail">${feed.detail}<span>↗</span></div></a>`).join('')}</div></section>`;
 }
 
 function catalogueView() {
