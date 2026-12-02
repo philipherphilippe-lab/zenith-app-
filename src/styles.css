@@ -47,3 +47,19 @@ button { border: 0; cursor: pointer; color: inherit; } a { color: inherit; text-
 
 .brand-oneplus { background: rgba(232, 240, 248, .12); color: #e3edf8; }
 .brand-lenovo { background: rgba(231, 74, 67, .16); color: #ff8c86; }
+
+/* Tablet portrait: preserve the spacious dashboard while moving navigation below the content. */
+@media (min-width: 721px) and (max-width: 860px) {
+  .sidebar { display: none; }
+  .mobile-brand { display: flex; font-size: 13px; }
+  .topbar-status { display: none; }
+  .topbar { min-height: 74px; padding: 14px 24px; }
+  .device-pill { min-width: auto; padding: 6px; background: transparent; border: 0; }
+  .device-pill span:not(.device-pill-icon), .device-pill b { display: none; }
+  .page-wrap { padding: 40px 28px 88px; }
+  .hero-block { min-height: 340px; padding-right: 300px; }
+  .hero-orbit { right: 0; }
+  .bottom-nav { position: fixed; z-index: 10; display: flex; bottom: 0; left: 0; right: 0; padding: 8px 7px; background: rgba(11,18,32,.92); backdrop-filter: blur(15px); border-top: 1px solid var(--line); justify-content: space-around; }
+  .bottom-nav .nav-item { width: auto; padding: 6px 22px; display: grid; gap: 2px; justify-items: center; font-size: 8px; }
+  .bottom-nav .nav-icon { font-size: 17px; }
+}
