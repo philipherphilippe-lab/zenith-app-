@@ -1,0 +1,19 @@
+{
+  "name": "UpdateHub — mises à jour officielles",
+  "short_name": "UpdateHub",
+  "description": "Un catalogue sûr des mises à jour officielles pour téléphones et tablettes.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0b1220",
+  "theme_color": "#0b1220",
+  "lang": "fr",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='52' fill='%230b1220'/%3E%3Cpath d='M96 39v75m0 0 27-27m-27 27-27-27M51 135h90' stroke='%2322d3ee' stroke-width='14' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

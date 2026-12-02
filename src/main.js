@@ -1,0 +1,300 @@
+import './styles.css';
+
+const updates = [
+  {
+    id: 'google-pixel-nov-2026',
+    brand: 'Google',
+    model: 'Pixel 9 Pro',
+    kind: 'Téléphone',
+    version: 'Android 16 · correctif novembre 2026',
+    date: '2026-11-26',
+    size: '1,8 Go',
+    security: 'Élevé',
+    status: 'review',
+    tags: ['Sécurité', 'Stabilité'],
+    summary: 'Correctifs de sécurité et améliorations de stabilité pour les appareils Pixel pris en charge.',
+    changes: ['Renforcement de la sécurité du système', 'Amélioration de la fiabilité du réseau', 'Optimisation de la consommation en veille'],
+    source: 'https://source.android.com/docs/security/bulletin',
+    sourceName: 'Android Security Bulletins'
+  },
+  {
+    id: 'samsung-tab-oct-2026',
+    brand: 'Samsung',
+    model: 'Galaxy Tab S10 Ultra',
+    kind: 'Tablette',
+    version: 'One UI 8 · build de sécurité 2026-10',
+    date: '2026-10-31',
+    size: '2,4 Go',
+    security: 'Élevé',
+    status: 'review',
+    tags: ['One UI', 'Sécurité'],
+    summary: 'Mise à jour de démonstration pour les tablettes Galaxy compatibles, à confirmer sur la page officielle Samsung.',
+    changes: ['Nouvelles options de personnalisation', 'Correctifs du système et de la connectivité', 'Amélioration de la gestion de la batterie'],
+    source: 'https://security.samsungmobile.com/securityUpdate.smsb',
+    sourceName: 'Samsung Mobile Security'
+  },
+  {
+    id: 'apple-ipad-dec-2026',
+    brand: 'Apple',
+    model: 'iPad Pro 11 pouces',
+    kind: 'Tablette',
+    version: 'iPadOS · correctif décembre 2026',
+    date: '2026-12-01',
+    size: '1,2 Go',
+    security: 'Critique',
+    status: 'review',
+    tags: ['Sécurité', 'iPadOS'],
+    summary: 'Entrée de catalogue à vérifier sur la page Apple Security Releases avant toute installation.',
+    changes: ['Correctifs de sécurité', 'Améliorations de compatibilité applicative', 'Stabilité générale'],
+    source: 'https://support.apple.com/en-us/100100',
+    sourceName: 'Apple Security Releases'
+  },
+  {
+    id: 'cidea-cm10017-dec-2026',
+    brand: 'Cidea',
+    model: 'CM10017 Ultra',
+    kind: 'Tablette',
+    version: 'Android · mise à jour fabricant à vérifier',
+    date: '2026-12-02',
+    size: '2,0 Go',
+    security: 'À confirmer',
+    status: 'compatible',
+    tags: ['Votre appareil', 'À confirmer'],
+    summary: 'Entrée préparée pour votre tablette Cidea. Aucun firmware ne sera proposé tant qu’une source officielle n’est pas confirmée.',
+    changes: ['Catalogue UpdateHub : appareil détecté', 'Vérification de la compatibilité requise', 'Installation directe désactivée par sécurité'],
+    source: 'https://cidealife.com/products/cm10017-ultra',
+    sourceName: 'Cidea — fiche officielle'
+  },
+  {
+    id: 'xiaomi-14-nov-2026',
+    brand: 'Xiaomi',
+    model: 'Xiaomi 14',
+    kind: 'Téléphone',
+    version: 'HyperOS · correctif novembre 2026',
+    date: '2026-11-18',
+    size: '3,1 Go',
+    security: 'Modéré',
+    status: 'review',
+    tags: ['HyperOS', 'Optimisation'],
+    summary: 'Fiche de démonstration pour le catalogue multi-marques, avec lien vers l’assistance officielle Xiaomi.',
+    changes: ['Fluidité de l’interface', 'Optimisation des services système', 'Correctifs de sécurité'],
+    source: 'https://trust.mi.com/misrc/updates',
+    sourceName: 'Xiaomi Security Center'
+  },
+  {
+    id: 'surface-pro-dec-2026',
+    brand: 'Microsoft',
+    model: 'Surface Pro',
+    kind: 'Tablette',
+    version: 'Windows · firmware et pilotes',
+    date: '2026-11-07',
+    size: '840 Mo',
+    security: 'Modéré',
+    status: 'review',
+    tags: ['Firmware', 'Pilotes'],
+    summary: 'Fiche de démonstration pour le catalogue des mises à jour Surface.',
+    changes: ['Pilotes système', 'Fiabilité du démarrage', 'Compatibilité matérielle'],
+    source: 'https://learn.microsoft.com/surface/manage-surface-driver-and-firmware-updates',
+    sourceName: 'Microsoft Surface support'
+  }
+];
+
+const devices = [
+  { id: 'cidea', brand: 'Cidea', model: 'CM10017 Ultra', type: 'Tablette', platform: 'Android', icon: '▣' },
+  { id: 'pixel', brand: 'Google', model: 'Pixel 9 Pro', type: 'Téléphone', platform: 'Android', icon: '◈' },
+  { id: 'ipad', brand: 'Apple', model: 'iPad Pro 11 pouces', type: 'Tablette', platform: 'iPadOS', icon: '▱' },
+  { id: 'galaxy', brand: 'Samsung', model: 'Galaxy Tab S10 Ultra', type: 'Tablette', platform: 'Android', icon: '▤' }
+];
+
+const state = {
+  query: '',
+  brand: 'Toutes les marques',
+  kind: 'Tous les appareils',
+  security: 'Tous les niveaux',
+  sort: 'recent',
+  view: 'home',
+  selected: null,
+  device: JSON.parse(localStorage.getItem('updatehub-device') || 'null') || devices[0],
+  settings: JSON.parse(localStorage.getItem('updatehub-settings') || 'null') || {
+    theme: 'dark',
+    wifiOnly: true,
+    notifications: false,
+    autoRefresh: true
+  }
+};
+
+const app = document.querySelector('#app');
+
+function esc(value) {
+  return String(value).replace(/[&<>'"]/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[char]));
+}
+
+function formatDate(date) {
+  return new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(`${date}T12:00:00`));
+}
+
+function filteredUpdates() {
+  const term = state.query.trim().toLowerCase();
+  return updates.filter((item) => {
+    const matchesTerm = !term || [item.brand, item.model, item.version, item.summary, ...item.tags].join(' ').toLowerCase().includes(term);
+    const matchesBrand = state.brand === 'Toutes les marques' || item.brand === state.brand;
+    const matchesKind = state.kind === 'Tous les appareils' || item.kind === state.kind;
+    const matchesSecurity = state.security === 'Tous les niveaux' || item.security === state.security;
+    return matchesTerm && matchesBrand && matchesKind && matchesSecurity;
+  }).sort((a, b) => state.sort === 'recent' ? b.date.localeCompare(a.date) : a.brand.localeCompare(b.brand));
+}
+
+function isCompatible(item) {
+  return item.brand === state.device.brand && item.model === state.device.model;
+}
+
+function securityClass(level) {
+  return ({ Critique: 'critical', Élevé: 'high', Modéré: 'medium', 'À confirmer': 'unknown' })[level] || 'unknown';
+}
+
+function navItem(view, icon, label) {
+  return `<button class="nav-item ${state.view === view ? 'active' : ''}" data-view="${view}" aria-label="${label}"><span class="nav-icon">${icon}</span><span>${label}</span></button>`;
+}
+
+function renderShell(content) {
+  const compatibleCount = updates.filter(isCompatible).length;
+  app.innerHTML = `
+    <div class="app-shell">
+      <aside class="sidebar">
+        <div class="brand-lockup">
+          <div class="brand-mark"><span></span><span></span><span></span></div>
+          <div><div class="brand-name">UpdateHub</div><div class="brand-caption">OFFICIAL TRACKER</div></div>
+        </div>
+        <div class="sidebar-label">ESPACE DE TRAVAIL</div>
+        <nav class="nav-stack">
+          ${navItem('home', '⌂', 'Vue d’ensemble')}
+          ${navItem('catalogue', '◫', 'Catalogue')}
+          ${navItem('device', '▣', 'Mon appareil')}
+        </nav>
+        <div class="sidebar-label lower-label">SYSTÈME</div>
+        <nav class="nav-stack">
+          ${navItem('settings', '⚙', 'Paramètres')}
+        </nav>
+        <div class="sidebar-footer">
+          <div class="connection-dot"><i></i> Sources officielles uniquement</div>
+          <div class="version-note">Version 0.1 · aperçu sécurisé</div>
+        </div>
+      </aside>
+      <main class="main-content">
+        <header class="topbar">
+          <div class="mobile-brand"><div class="brand-mark"><span></span><span></span><span></span></div><strong>UpdateHub</strong></div>
+          <div class="topbar-status"><span class="live-dot"></span> Catalogue actualisé <strong>aujourd’hui</strong></div>
+          <button class="device-pill" data-view="device"><span class="device-pill-icon">${state.device.icon}</span><span><small>APPAREIL SÉLECTIONNÉ</small>${esc(state.device.brand)} ${esc(state.device.model)}</span><b>⌄</b></button>
+        </header>
+        <div class="page-wrap">${content}</div>
+        <nav class="bottom-nav">${navItem('home', '⌂', 'Accueil')}${navItem('catalogue', '◫', 'Catalogue')}${navItem('device', '▣', 'Appareil')}${navItem('settings', '⚙', 'Réglages')}</nav>
+      </main>
+      <div id="modal-root"></div>
+      <div id="toast-root" aria-live="polite"></div>
+    </div>`;
+  bindShellEvents();
+}
+
+function homeView() {
+  const recent = filteredUpdates().slice(0, 4);
+  const compatible = updates.filter(isCompatible);
+  return `
+    <section class="hero-block">
+      <div class="eyebrow"><span class="pulse-ring"></span> CENTRE DE CONTRÔLE DES MISES À JOUR</div>
+      <h1>Votre appareil,<br /><em>toujours au courant.</em></h1>
+      <p class="hero-copy">Un seul endroit pour repérer les mises à jour publiées par les fabricants. Vérifiées, lisibles et sans installation risquée.</p>
+      <div class="hero-actions"><button class="primary-btn" data-view="catalogue"><span>⌕</span> Explorer le catalogue</button><button class="ghost-btn" data-view="device">Configurer mon appareil <span>→</span></button></div>
+      <div class="hero-orbit"><div class="orbit-core"><span>✓</span><small>SYNC</small></div><div class="orbit-line orbit-one"></div><div class="orbit-line orbit-two"></div><div class="orbit-node node-a">A</div><div class="orbit-node node-b">S</div><div class="orbit-node node-c">G</div></div>
+    </section>
+    <section class="metrics-row">
+      <div class="metric-card"><div class="metric-label">MISES À JOUR SUIVIES</div><div class="metric-value">${updates.length}<span> sources</span></div><div class="metric-meta positive">↑ catalogue multi-marques</div></div>
+      <div class="metric-card accent-card"><div class="metric-label">POUR VOTRE APPAREIL</div><div class="metric-value">${compatible.length}<span> résultat${compatible.length > 1 ? 's' : ''}</span></div><div class="metric-meta cyan">◆ ${esc(state.device.brand)} ${esc(state.device.model)}</div></div>
+      <div class="metric-card"><div class="metric-label">NIVEAU DE VIGILANCE</div><div class="metric-value">Sûr</div><div class="metric-meta muted">Installation directe désactivée</div></div>
+    </section>
+    <section class="section-heading"><div><div class="eyebrow small">FIL D’ACTUALITÉ</div><h2>Les dernières publications</h2></div><button class="text-btn" data-view="catalogue">Voir tout <span>→</span></button></section>
+    <section class="update-list compact-list">${recent.map(updateCard).join('')}</section>
+    <div class="disclaimer"><span class="info-icon">i</span><div><strong>Catalogue de démonstration</strong><p>Les fiches affichées sont des exemples reliés aux pages officielles des fabricants. La version connectée aux flux en direct sera activée avant toute publication.</p></div></div>`;
+}
+
+function updateCard(item) {
+  const compatible = isCompatible(item);
+  return `<article class="update-card ${compatible ? 'is-compatible' : ''}" data-update="${item.id}">
+    <div class="card-brand-logo brand-${item.brand.toLowerCase()}" aria-hidden="true">${item.brand.slice(0, 1)}</div>
+    <div class="update-main"><div class="update-kicker"><span>${esc(item.brand)}</span><i>•</i><span>${esc(item.kind)}</span>${compatible ? '<b class="compat-badge">VOTRE APPAREIL</b>' : ''}</div><h3>${esc(item.model)}</h3><p>${esc(item.version)}</p></div>
+    <div class="update-side"><span class="security-pill security-${securityClass(item.security)}"><i></i>${esc(item.security)}</span><time>${formatDate(item.date)}</time><span class="card-arrow">↗</span></div>
+  </article>`;
+}
+
+function catalogueView() {
+  const items = filteredUpdates();
+  const brands = [...new Set(updates.map((item) => item.brand))];
+  return `<section class="page-header"><div><div class="eyebrow small">CATALOGUE UNIVERSEL</div><h1>Publications officielles</h1><p>Recherchez par marque, modèle ou version. Chaque fiche renvoie vers sa source fabricant.</p></div><div class="sync-chip"><span class="live-dot"></span> Démo locale</div></section>
+    <section class="filter-bar"><label class="search-box"><span>⌕</span><input id="search-input" type="search" value="${esc(state.query)}" placeholder="Rechercher une marque, un modèle…" /></label><select id="brand-filter"><option>Toutes les marques</option>${brands.map((b) => `<option ${state.brand === b ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select><select id="kind-filter"><option>Tous les appareils</option><option ${state.kind === 'Téléphone' ? 'selected' : ''}>Téléphone</option><option ${state.kind === 'Tablette' ? 'selected' : ''}>Tablette</option></select><select id="security-filter"><option>Tous les niveaux</option><option ${state.security === 'Critique' ? 'selected' : ''}>Critique</option><option ${state.security === 'Élevé' ? 'selected' : ''}>Élevé</option><option ${state.security === 'Modéré' ? 'selected' : ''}>Modéré</option><option ${state.security === 'À confirmer' ? 'selected' : ''}>À confirmer</option></select></section>
+    <div class="results-line"><span><strong>${items.length}</strong> publication${items.length > 1 ? 's' : ''} dans le catalogue</span><button class="sort-btn" id="sort-btn">${state.sort === 'recent' ? 'Plus récent' : 'Marque A–Z'} <span>↕</span></button></div>
+    <section class="update-list">${items.length ? items.map(updateCard).join('') : '<div class="empty-state"><span>⌕</span><h3>Aucun résultat</h3><p>Essayez un autre modèle ou réinitialisez les filtres.</p><button class="ghost-btn" id="reset-filters">Réinitialiser</button></div>'}</section>`;
+}
+
+function deviceView() {
+  return `<section class="page-header"><div><div class="eyebrow small">COMPATIBILITÉ</div><h1>Mon appareil</h1><p>Sélectionnez un appareil pour voir uniquement les mises à jour qui peuvent lui correspondre.</p></div><div class="safe-chip"><span>✓</span> Vérification stricte</div></section>
+    <section class="device-layout"><div class="device-panel"><div class="panel-top"><span class="panel-label">APPAREIL ACTIF</span><span class="status-live"><i></i> Profil local</span></div><div class="device-hero"><div class="big-device-icon">${state.device.icon}</div><div><div class="device-brand">${esc(state.device.brand)}</div><h2>${esc(state.device.model)}</h2><p>${esc(state.device.type)} · ${esc(state.device.platform)}</p></div></div><div class="device-check"><div class="check-icon">✓</div><div><strong>Profil prêt</strong><p>Les résultats seront comparés à la marque et au modèle sélectionnés.</p></div></div><button class="primary-btn full" id="detect-device">⌁ Détecter mon appareil</button></div><div class="device-picker"><div class="panel-label">CHOISIR UN APPAREIL DE TEST</div>${devices.map((device) => `<button class="device-option ${device.id === state.device.id ? 'selected' : ''}" data-device="${device.id}"><span class="option-icon">${device.icon}</span><span><strong>${esc(device.brand)} ${esc(device.model)}</strong><small>${esc(device.type)} · ${esc(device.platform)}</small></span>${device.id === state.device.id ? '<b>✓</b>' : '<span>›</span>'}</button>`).join('')}</div></section>
+    <section class="section-heading device-results-heading"><div><div class="eyebrow small">RÉSULTAT DU CONTRÔLE</div><h2>Correspondances trouvées</h2></div><span class="result-count">${updates.filter(isCompatible).length} compatible${updates.filter(isCompatible).length > 1 ? 's' : ''}</span></section><section class="update-list">${updates.filter(isCompatible).map(updateCard).join('') || '<div class="empty-state"><h3>Aucune correspondance</h3><p>Nous n’avons pas trouvé de fiche pour cet appareil.</p></div>'}</section>`;
+}
+
+function settingsView() {
+  return `<section class="page-header"><div><div class="eyebrow small">CONFIGURATION LOCALE</div><h1>Paramètres</h1><p>Contrôlez la façon dont UpdateHub vous informe et vous protège.</p></div></section>
+    <section class="settings-grid"><div class="settings-card"><div class="setting-group-title">Préférences d’affichage</div><label class="setting-row"><span><strong>Thème de l’application</strong><small>Optimisé pour les écrans de tablette</small></span><select id="theme-setting"><option value="dark" ${state.settings.theme === 'dark' ? 'selected' : ''}>Nocturne système</option><option value="light" ${state.settings.theme === 'light' ? 'selected' : ''}>Clair</option></select></label><label class="setting-row"><span><strong>Actualisation automatique</strong><small>Préparer le catalogue pour les futures sources en direct</small></span><button class="toggle ${state.settings.autoRefresh ? 'on' : ''}" data-setting="autoRefresh" aria-label="Actualisation automatique"><i></i></button></label></div><div class="settings-card"><div class="setting-group-title">Téléchargement et alertes</div><label class="setting-row"><span><strong>Wi-Fi uniquement</strong><small>Recommandé pour les fichiers de plusieurs gigaoctets</small></span><button class="toggle ${state.settings.wifiOnly ? 'on' : ''}" data-setting="wifiOnly" aria-label="Wi-Fi uniquement"><i></i></button></label><label class="setting-row"><span><strong>Alertes de disponibilité</strong><small>Notification lorsqu’une source correspond à votre profil</small></span><button class="toggle ${state.settings.notifications ? 'on' : ''}" data-setting="notifications" aria-label="Alertes de disponibilité"><i></i></button></label></div></section>
+    <div class="security-note"><span class="shield">✦</span><div><strong>Protection UpdateHub</strong><p>L’application n’efface jamais les composants système. Elle ouvre uniquement les pages officielles et bloque les mises à jour dont la compatibilité exacte n’est pas confirmée.</p></div></div>`;
+}
+
+function render() {
+  document.documentElement.dataset.theme = state.settings.theme;
+  const content = state.view === 'catalogue' ? catalogueView() : state.view === 'device' ? deviceView() : state.view === 'settings' ? settingsView() : homeView();
+  renderShell(content);
+  bindViewEvents();
+}
+
+function showToast(message) {
+  const root = document.querySelector('#toast-root');
+  if (!root) return;
+  root.innerHTML = `<div class="toast"><span>✓</span>${esc(message)}</div>`;
+  setTimeout(() => { root.innerHTML = ''; }, 3200);
+}
+
+function showUpdate(item) {
+  const root = document.querySelector('#modal-root');
+  root.innerHTML = `<div class="modal-backdrop" data-close-modal><section class="detail-modal" role="dialog" aria-modal="true" aria-labelledby="detail-title"><button class="modal-close" data-close-modal aria-label="Fermer">×</button><div class="modal-label">FICHE DE MISE À JOUR</div><div class="detail-title-row"><div class="card-brand-logo brand-${item.brand.toLowerCase()}">${item.brand.slice(0, 1)}</div><div><div class="update-kicker"><span>${esc(item.brand)}</span><i>•</i><span>${esc(item.kind)}</span></div><h2 id="detail-title">${esc(item.model)}</h2></div></div><div class="detail-version"><strong>${esc(item.version)}</strong><span>${esc(item.size)}</span></div><div class="detail-meta"><span><small>PUBLICATION</small>${formatDate(item.date)}</span><span><small>SÉCURITÉ</small>${esc(item.security)}</span><span><small>COMPATIBILITÉ</small><b class="${isCompatible(item) ? 'text-compatible' : 'text-muted'}">${isCompatible(item) ? 'Correspond à votre profil' : 'Non confirmée'}</b></span></div><p class="detail-summary">${esc(item.summary)}</p><div class="changes"><h3>Ce qui change</h3>${item.changes.map((change) => `<div><span>✓</span>${esc(change)}</div>`).join('')}</div><div class="detail-warning"><span>!</span><p><strong>Installation protégée.</strong> UpdateHub ne supprime aucun composant système et ne lance pas d’installation automatique. Vérifiez toujours la page du fabricant.</p></div><div class="modal-actions"><a class="primary-btn" href="${esc(item.source)}" target="_blank" rel="noopener noreferrer">Voir la source officielle <span>↗</span></a><button class="ghost-btn" data-close-modal>Fermer</button></div><div class="source-note">Source déclarée : ${esc(item.sourceName)}</div></section></div>`;
+}
+
+function bindShellEvents() {
+  app.querySelectorAll('[data-view]').forEach((button) => button.addEventListener('click', () => { state.view = button.dataset.view; render(); }));
+  const devicePill = app.querySelector('.device-pill');
+  if (devicePill) devicePill.addEventListener('click', () => { state.view = 'device'; render(); });
+}
+
+function bindViewEvents() {
+  document.querySelectorAll('[data-update]').forEach((card) => card.addEventListener('click', () => { const item = updates.find((entry) => entry.id === card.dataset.update); if (item) showUpdate(item); }));
+  document.querySelectorAll('[data-close-modal]').forEach((el) => el.addEventListener('click', (event) => { if (event.target === el || el.classList.contains('modal-close')) document.querySelector('#modal-root').innerHTML = ''; }));
+  const search = document.querySelector('#search-input');
+  if (search) { search.addEventListener('input', (event) => { state.query = event.target.value; const cursor = event.target.selectionStart; render(); const next = document.querySelector('#search-input'); next.focus(); next.setSelectionRange(cursor, cursor); }); }
+  const brand = document.querySelector('#brand-filter');
+  if (brand) brand.addEventListener('change', (event) => { state.brand = event.target.value; render(); });
+  const kind = document.querySelector('#kind-filter');
+  if (kind) kind.addEventListener('change', (event) => { state.kind = event.target.value; render(); });
+  const security = document.querySelector('#security-filter');
+  if (security) security.addEventListener('change', (event) => { state.security = event.target.value; render(); });
+  const sort = document.querySelector('#sort-btn');
+  if (sort) sort.addEventListener('click', () => { state.sort = state.sort === 'recent' ? 'brand' : 'recent'; render(); });
+  const reset = document.querySelector('#reset-filters');
+  if (reset) reset.addEventListener('click', () => { state.query = ''; state.brand = 'Toutes les marques'; state.kind = 'Tous les appareils'; state.security = 'Tous les niveaux'; render(); });
+  document.querySelectorAll('[data-device]').forEach((button) => button.addEventListener('click', () => { state.device = devices.find((device) => device.id === button.dataset.device); localStorage.setItem('updatehub-device', JSON.stringify(state.device)); showToast(`Profil ${state.device.brand} ${state.device.model} sélectionné`); render(); }));
+  const detect = document.querySelector('#detect-device');
+  if (detect) detect.addEventListener('click', () => showToast('Détection automatique bientôt disponible — choisissez un profil précis pour l’instant.'));
+  const theme = document.querySelector('#theme-setting');
+  if (theme) theme.addEventListener('change', (event) => { state.settings.theme = event.target.value; persistSettings(); render(); });
+  document.querySelectorAll('[data-setting]').forEach((button) => button.addEventListener('click', async () => { const key = button.dataset.setting; if (key === 'notifications' && !state.settings.notifications && 'Notification' in window) { const permission = await Notification.requestPermission(); if (permission !== 'granted') return showToast('Notifications non autorisées par le navigateur'); } state.settings[key] = !state.settings[key]; persistSettings(); render(); }));
+}
+
+function persistSettings() { localStorage.setItem('updatehub-settings', JSON.stringify(state.settings)); }
+
+if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+render();
