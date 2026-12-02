@@ -1,0 +1,23 @@
+name: Proposition de fonctionnalité
+description: Proposer une amélioration utile pour ZENITH
+title: '[Feature] '
+labels: ['enhancement']
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: Besoin utilisateur
+      description: Quel problème cette fonctionnalité résout-elle ?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposition
+      description: Décris le comportement attendu.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives envisagées
