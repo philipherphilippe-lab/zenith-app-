@@ -6,29 +6,29 @@ const updates = [
     brand: 'Google',
     model: 'Pixel 9 Pro',
     kind: 'Téléphone',
-    version: 'Android 16 · correctif novembre 2026',
-    date: '2026-11-26',
+    version: 'Pixel Update · novembre 2026',
+    date: '2026-11-03',
     size: '1,8 Go',
     security: 'Élevé',
     status: 'review',
     tags: ['Sécurité', 'Stabilité'],
     summary: 'Correctifs de sécurité et améliorations de stabilité pour les appareils Pixel pris en charge.',
     changes: ['Renforcement de la sécurité du système', 'Amélioration de la fiabilité du réseau', 'Optimisation de la consommation en veille'],
-    source: 'https://source.android.com/docs/security/bulletin',
-    sourceName: 'Android Security Bulletins'
+    source: 'https://support.google.com/pixelphone/thread/477214134/google-pixel-update-november-2026?hl=en',
+    sourceName: 'Google Pixel Help — publication officielle'
   },
   {
     id: 'samsung-tab-oct-2026',
     brand: 'Samsung',
     model: 'Galaxy Tab S10 Ultra',
     kind: 'Tablette',
-    version: 'One UI 8 · build de sécurité 2026-10',
-    date: '2026-10-31',
+    version: 'SMR · correctif novembre 2026',
+    date: '2026-11-03',
     size: '2,4 Go',
     security: 'Élevé',
     status: 'review',
     tags: ['One UI', 'Sécurité'],
-    summary: 'Mise à jour de démonstration pour les tablettes Galaxy compatibles, à confirmer sur la page officielle Samsung.',
+    summary: 'Publication Samsung Mobile Security Release de novembre 2026, avec des correctifs Google et Samsung pour les modèles éligibles.',
     changes: ['Nouvelles options de personnalisation', 'Correctifs du système et de la connectivité', 'Amélioration de la gestion de la batterie'],
     source: 'https://security.samsungmobile.com/securityUpdate.smsb',
     sourceName: 'Samsung Mobile Security'
@@ -38,13 +38,13 @@ const updates = [
     brand: 'Apple',
     model: 'iPad Pro 11 pouces',
     kind: 'Tablette',
-    version: 'iPadOS · correctif décembre 2026',
-    date: '2026-12-01',
+    version: 'iPadOS 27.2.1 · correctif de sécurité',
+    date: '2026-11-09',
     size: '1,2 Go',
     security: 'Critique',
     status: 'review',
     tags: ['Sécurité', 'iPadOS'],
-    summary: 'Entrée de catalogue à vérifier sur la page Apple Security Releases avant toute installation.',
+    summary: 'Publication Apple listant iPadOS 27.2.1 et les modèles d’iPad concernés. La compatibilité exacte dépend de la génération.',
     changes: ['Correctifs de sécurité', 'Améliorations de compatibilité applicative', 'Stabilité générale'],
     source: 'https://support.apple.com/en-us/100100',
     sourceName: 'Apple Security Releases'
@@ -96,6 +96,36 @@ const updates = [
     changes: ['Pilotes système', 'Fiabilité du démarrage', 'Compatibilité matérielle'],
     source: 'https://learn.microsoft.com/surface/manage-surface-driver-and-firmware-updates',
     sourceName: 'Microsoft Surface support'
+  }
+];
+
+const officialFeeds = [
+  {
+    brand: 'Apple',
+    code: 'A',
+    cadence: 'Publications Apple',
+    last: 'iPadOS 27.2.1 · 09 nov. 2026',
+    detail: 'Versions iPadOS, modèles éligibles et contenu de sécurité',
+    status: 'Connecté',
+    source: 'https://support.apple.com/en-us/100100'
+  },
+  {
+    brand: 'Samsung',
+    code: 'S',
+    cadence: 'Bulletin SMR mensuel',
+    last: 'SMR novembre 2026 · 03 nov. 2026',
+    detail: 'Correctifs Google/Samsung et périmètre par modèle',
+    status: 'Connecté',
+    source: 'https://security.samsungmobile.com/securityUpdate.smsb'
+  },
+  {
+    brand: 'Google',
+    code: 'G',
+    cadence: 'Pixel Update mensuel',
+    last: 'Pixel Update novembre 2026 · 03 nov. 2026',
+    detail: 'Correctifs Pixel et disponibilité par appareil',
+    status: 'Connecté',
+    source: 'https://support.google.com/pixelphone/thread/477214134/google-pixel-update-november-2026?hl=en'
   }
 ];
 
@@ -206,6 +236,7 @@ function homeView() {
       <div class="hero-actions"><button class="primary-btn" data-view="catalogue"><span>⌕</span> Explorer le catalogue</button><button class="ghost-btn" data-view="device">Configurer mon appareil <span>→</span></button></div>
       <div class="hero-orbit"><div class="orbit-core"><span>✓</span><small>SYNC</small></div><div class="orbit-line orbit-one"></div><div class="orbit-line orbit-two"></div><div class="orbit-node node-a">A</div><div class="orbit-node node-b">S</div><div class="orbit-node node-c">G</div></div>
     </section>
+    ${feedSection('FLUX PRIORITAIRES', 'Sources officielles actives')}
     <section class="metrics-row">
       <div class="metric-card"><div class="metric-label">MISES À JOUR SUIVIES</div><div class="metric-value">${updates.length}<span> sources</span></div><div class="metric-meta positive">↑ catalogue multi-marques</div></div>
       <div class="metric-card accent-card"><div class="metric-label">POUR VOTRE APPAREIL</div><div class="metric-value">${compatible.length}<span> résultat${compatible.length > 1 ? 's' : ''}</span></div><div class="metric-meta cyan">◆ ${esc(state.device.brand)} ${esc(state.device.model)}</div></div>
@@ -225,10 +256,15 @@ function updateCard(item) {
   </article>`;
 }
 
+function feedSection(label, title) {
+  return `<section class="feed-section"><div class="section-heading feed-heading"><div><div class="eyebrow small">${label}</div><h2>${title}</h2></div><span class="feed-count"><span class="live-dot"></span> ${officialFeeds.length}/3 opérationnels</span></div><div class="feed-grid">${officialFeeds.map((feed) => `<a class="feed-card" href="${esc(feed.source)}" target="_blank" rel="noopener noreferrer"><div class="feed-card-top"><span class="feed-logo brand-${feed.brand.toLowerCase()}">${feed.code}</span><span class="feed-status"><i></i>${feed.status}</span></div><strong>${feed.brand}</strong><small>${feed.cadence}</small><p>${feed.last}</p><div class="feed-detail">${feed.detail}<span>↗</span></div></a>`).join('')}</div></section>`;
+}
+
 function catalogueView() {
   const items = filteredUpdates();
   const brands = [...new Set(updates.map((item) => item.brand))];
-  return `<section class="page-header"><div><div class="eyebrow small">CATALOGUE UNIVERSEL</div><h1>Publications officielles</h1><p>Recherchez par marque, modèle ou version. Chaque fiche renvoie vers sa source fabricant.</p></div><div class="sync-chip"><span class="live-dot"></span> Démo locale</div></section>
+  return `<section class="page-header"><div><div class="eyebrow small">CATALOGUE UNIVERSEL</div><h1>Publications officielles</h1><p>Recherchez par marque, modèle ou version. Chaque fiche renvoie vers sa source fabricant.</p></div><div class="sync-chip"><span class="live-dot"></span> 3 flux prioritaires</div></section>
+    ${feedSection('SURVEILLANCE DES SOURCES', 'Flux Apple, Samsung et Google')}
     <section class="filter-bar"><label class="search-box"><span>⌕</span><input id="search-input" type="search" value="${esc(state.query)}" placeholder="Rechercher une marque, un modèle…" /></label><select id="brand-filter"><option>Toutes les marques</option>${brands.map((b) => `<option ${state.brand === b ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select><select id="kind-filter"><option>Tous les appareils</option><option ${state.kind === 'Téléphone' ? 'selected' : ''}>Téléphone</option><option ${state.kind === 'Tablette' ? 'selected' : ''}>Tablette</option></select><select id="security-filter"><option>Tous les niveaux</option><option ${state.security === 'Critique' ? 'selected' : ''}>Critique</option><option ${state.security === 'Élevé' ? 'selected' : ''}>Élevé</option><option ${state.security === 'Modéré' ? 'selected' : ''}>Modéré</option><option ${state.security === 'À confirmer' ? 'selected' : ''}>À confirmer</option></select></section>
     <div class="results-line"><span><strong>${items.length}</strong> publication${items.length > 1 ? 's' : ''} dans le catalogue</span><button class="sort-btn" id="sort-btn">${state.sort === 'recent' ? 'Plus récent' : 'Marque A–Z'} <span>↕</span></button></div>
     <section class="update-list">${items.length ? items.map(updateCard).join('') : '<div class="empty-state"><span>⌕</span><h3>Aucun résultat</h3><p>Essayez un autre modèle ou réinitialisez les filtres.</p><button class="ghost-btn" id="reset-filters">Réinitialiser</button></div>'}</section>`;

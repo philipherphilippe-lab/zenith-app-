@@ -28,3 +28,19 @@ button { border: 0; cursor: pointer; color: inherit; } a { color: inherit; text-
 /* Stable class names for localized security levels. */
 .security-high, .security-critical { color: var(--yellow); background: rgba(247,200,115,.08); }
 .security-unknown { color: var(--muted); background: rgba(151,173,207,.1); }
+
+.feed-section { margin: 9px 0 47px; }
+.feed-heading { margin-bottom: 13px; }
+.feed-count { color: var(--green); font-family: 'DM Mono'; font-size: 9px; border: 1px solid rgba(102,224,173,.18); padding: 7px 9px; border-radius: 7px; }
+.feed-count .live-dot { margin-right: 5px; }
+.feed-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; }
+.feed-card { display: block; min-height: 150px; padding: 15px; border: 1px solid var(--line); border-radius: 11px; background: linear-gradient(145deg, rgba(21,34,56,.86), rgba(17,28,46,.72)); transition: .18s ease; }
+.feed-card:hover { transform: translateY(-3px); border-color: rgba(34,211,238,.42); background: var(--panel-2); }
+.feed-card-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+.feed-logo { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 8px; font-family: 'DM Mono'; font-size: 12px; font-weight: 500; }
+.feed-status { color: var(--green); font-family: 'DM Mono'; font-size: 8px; }
+.feed-status i { display: inline-block; width: 5px; height: 5px; margin-right: 5px; border-radius: 50%; background: currentColor; box-shadow: 0 0 8px currentColor; }
+.feed-card > strong, .feed-card > small, .feed-card > p { display: block; }
+.feed-card > strong { font-size: 13px; }.feed-card > small { margin-top: 3px; color: var(--muted); font-size: 9px; }.feed-card > p { margin: 13px 0 8px; color: var(--cyan); font-family: 'DM Mono'; font-size: 8px; line-height: 1.4; }
+.feed-detail { padding-top: 8px; border-top: 1px solid var(--line); color: var(--muted); font-size: 9px; line-height: 1.4; display: flex; gap: 7px; justify-content: space-between; }.feed-detail span { color: var(--cyan); font-size: 13px; }
+@media (max-width: 720px) { .feed-section { margin-bottom: 37px; }.feed-grid { grid-template-columns: 1fr; }.feed-card { min-height: auto; }.feed-card-top { margin-bottom: 9px; }.feed-count { font-size: 8px; } }
