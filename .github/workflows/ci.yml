@@ -1,4 +1,4 @@
-name: CI
+name: UpdateHub CI
 
 on:
   push:
@@ -9,30 +9,99 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: updatehub-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   quality:
-    name: Python ${{ matrix.python-version }}
+    name: Build and security checks
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        python-version: ['3.11', '3.12']
-
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
         with:
-          python-version: ${{ matrix.python-version }}
-          cache: pip
+          node-version: 22
+          cache: npm
 
       - name: Install dependencies
-        run: python -m pip install --upgrade pip && pip install -r requirements.txt
+        run: npm ci
 
-      - name: Compile check
-        run: python -m compileall -q .
+      - name: Build frontend
+        run: npm run build
 
-      - name: Dependency consistency
-        run: pip check
+      - name: Audit dependencies
+        run: npm audit --audit-level=high
+
+      - name: Check server syntax
+        run: node --check server/index.js
+
+      - name: Check whitespace
+        run: git diff --check
+
+  api-smoke:
+    name: API smoke tests
+    runs-on: ubuntu-latest
+    needs: quality
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build application
+        run: npm run build
+
+      - name: Start API server
+        run: |
+          npm start > /tmp/updatehub-api.log 2>&1 &
+          echo $! > /tmp/updatehub-api.pid
+
+      - name: Wait for health endpoint
+        run: |
+          for attempt in {1..30}; do
+            if curl --fail --silent http://127.0.0.1:3000/api/health > /tmp/health.json; then
+              cat /tmp/health.json
+              exit 0
+            fi
+            sleep 1
+          done
+          cat /tmp/updatehub-api.log
+          exit 1
+
+      - name: Validate API routes and response schema
+        run: |
+          node --input-type=module <<'NODE'
+          const providers = ['apple', 'samsung', 'google'];
+          const health = await fetch('http://127.0.0.1:3000/api/health').then((response) => response.json());
+          if (health.status !== 'ok') throw new Error('Health check failed');
+          for (const provider of providers) {
+            const response = await fetch(`http://127.0.0.1:3000/api/feeds/${provider}`);
+            if (!response.ok) throw new Error(`${provider} returned HTTP ${response.status}`);
+            const payload = await response.json();
+            for (const field of ['provider', 'brand', 'status', 'source', 'fetchedAt', 'updates']) {
+              if (!(field in payload)) throw new Error(`${provider} is missing ${field}`);
+            }
+            if (payload.provider !== provider) throw new Error(`${provider} provider mismatch`);
+            if (!Array.isArray(payload.updates)) throw new Error(`${provider} updates is not an array`);
+          }
+          const aggregate = await fetch('http://127.0.0.1:3000/api/feeds').then((response) => response.json());
+          if (!Array.isArray(aggregate.feeds) || aggregate.feeds.length !== providers.length) {
+            throw new Error('Aggregate feed response is incomplete');
+          }
+          console.log('API smoke tests passed');
+          NODE
+
+      - name: Stop API server
+        if: always()
+        run: kill "$(cat /tmp/updatehub-api.pid)" 2>/dev/null || true
