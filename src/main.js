@@ -147,7 +147,7 @@ const updates = [
   }
 ];
 
-const officialFeeds = [
+let officialFeeds = [
   {
     brand: 'Apple',
     code: 'A',
@@ -203,6 +203,8 @@ const officialFeeds = [
     source: 'https://support.lenovo.com/gb/en/solutions/ht501098'
   }
 ];
+
+let feedMode = 'fallback';
 
 const devices = [
   { id: 'cidea', brand: 'Cidea', model: 'CM10017 Ultra', type: 'Tablette', platform: 'Android', icon: '▣' },
@@ -288,7 +290,7 @@ function renderShell(content) {
       <main class="main-content">
         <header class="topbar">
           <div class="mobile-brand"><div class="brand-mark"><span></span><span></span><span></span></div><strong>UpdateHub</strong></div>
-          <div class="topbar-status"><span class="live-dot"></span> Catalogue actualisé <strong>aujourd’hui</strong></div>
+          <div class="topbar-status"><span class="live-dot"></span> ${feedMode === 'live' ? 'Flux serveur actualisés' : 'Catalogue local'} <strong>${feedMode === 'live' ? 'maintenant' : 'repli sécurisé'}</strong></div>
           <button class="device-pill" data-view="device"><span class="device-pill-icon">${state.device.icon}</span><span><small>APPAREIL SÉLECTIONNÉ</small>${esc(state.device.brand)} ${esc(state.device.model)}</span><b>⌄</b></button>
         </header>
         <div class="page-wrap">${content}</div>
@@ -332,7 +334,7 @@ function updateCard(item) {
 }
 
 function feedSection(label, title) {
-  return `<section class="feed-section"><div class="section-heading feed-heading"><div><div class="eyebrow small">${label}</div><h2>${title}</h2></div><span class="feed-count"><span class="live-dot"></span> ${officialFeeds.length}/${officialFeeds.length} opérationnels</span></div><div class="feed-grid">${officialFeeds.map((feed) => `<a class="feed-card" href="${esc(feed.source)}" target="_blank" rel="noopener noreferrer"><div class="feed-card-top"><span class="feed-logo brand-${feed.brand.toLowerCase()}">${feed.code}</span><span class="feed-status"><i></i>${feed.status}</span></div><strong>${feed.brand}</strong><small>${feed.cadence}</small><p>${feed.last}</p><div class="feed-detail">${feed.detail}<span>↗</span></div></a>`).join('')}</div></section>`;
+  return `<section class="feed-section"><div class="section-heading feed-heading"><div><div class="eyebrow small">${label}</div><h2>${title}</h2></div><span class="feed-count"><span class="live-dot"></span> ${officialFeeds.length}/${officialFeeds.length} ${feedMode === 'live' ? 'en direct' : 'mode local'}</span></div><div class="feed-grid">${officialFeeds.map((feed) => `<a class="feed-card" href="${esc(feed.source)}" target="_blank" rel="noopener noreferrer"><div class="feed-card-top"><span class="feed-logo brand-${feed.brand.toLowerCase()}">${feed.code}</span><span class="feed-status"><i></i>${feed.status}</span></div><strong>${feed.brand}</strong><small>${feed.cadence}</small><p>${feed.last}</p><div class="feed-detail">${feed.detail}<span>↗</span></div></a>`).join('')}</div></section>`;
 }
 
 function catalogueView() {
@@ -407,5 +409,30 @@ function bindViewEvents() {
 
 function persistSettings() { localStorage.setItem('updatehub-settings', JSON.stringify(state.settings)); }
 
+async function loadLiveFeeds() {
+  try {
+    const response = await fetch('/api/feeds', { headers: { accept: 'application/json' } });
+    if (!response.ok) throw new Error(`API ${response.status}`);
+    const payload = await response.json();
+    if (!Array.isArray(payload.feeds)) throw new Error('Réponse API invalide');
+    payload.feeds.forEach((remote) => {
+      const local = officialFeeds.find((feed) => feed.brand.toLowerCase() === remote.brand.toLowerCase());
+      if (!local) return;
+      local.status = remote.status === 'ok' ? 'En direct' : remote.status === 'stale' ? 'Données en cache' : 'Indisponible';
+      const latest = remote.updates?.[0];
+      if (latest) {
+        local.last = `${latest.version || latest.title}${latest.publishedAt ? ` · ${latest.publishedAt}` : ''}`;
+        local.detail = latest.summary || local.detail;
+      }
+      local.source = remote.source || local.source;
+    });
+    feedMode = payload.source === 'live' ? 'live' : 'partial';
+    render();
+  } catch (error) {
+    feedMode = 'fallback';
+  }
+}
+
 if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
 render();
+loadLiveFeeds();
