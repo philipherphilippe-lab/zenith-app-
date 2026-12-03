@@ -132,7 +132,8 @@ async function fetchConnector(key) {
         accept: 'text/html,application/xhtml+xml',
         'user-agent': 'UpdateHub/0.1 official-feed-reader'
       },
-      redirect: 'follow'
+      redirect: 'follow',
+      signal: AbortSignal.timeout(15000)
     });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const html = await response.text();
