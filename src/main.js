@@ -1,4 +1,5 @@
 import './styles.css';
+import './monitoring.css';
 
 const updates = [
   {
@@ -205,6 +206,8 @@ let officialFeeds = [
 ];
 
 let feedMode = 'fallback';
+let monitorSnapshots = [];
+let monitorLoading = false;
 
 const devices = [
   { id: 'cidea', brand: 'Cidea', model: 'CM10017 Ultra', type: 'Tablette', platform: 'Android', icon: '▣' },
@@ -276,6 +279,7 @@ function renderShell(content) {
         <nav class="nav-stack">
           ${navItem('home', '⌂', 'Vue d’ensemble')}
           ${navItem('catalogue', '◫', 'Catalogue')}
+          ${navItem('monitor', '◌', 'Surveillance')}
           ${navItem('device', '▣', 'Mon appareil')}
         </nav>
         <div class="sidebar-label lower-label">SYSTÈME</div>
@@ -294,7 +298,7 @@ function renderShell(content) {
           <button class="device-pill" data-view="device"><span class="device-pill-icon">${state.device.icon}</span><span><small>APPAREIL SÉLECTIONNÉ</small>${esc(state.device.brand)} ${esc(state.device.model)}</span><b>⌄</b></button>
         </header>
         <div class="page-wrap">${content}</div>
-        <nav class="bottom-nav">${navItem('home', '⌂', 'Accueil')}${navItem('catalogue', '◫', 'Catalogue')}${navItem('device', '▣', 'Appareil')}${navItem('settings', '⚙', 'Réglages')}</nav>
+        <nav class="bottom-nav">${navItem('home', '⌂', 'Accueil')}${navItem('catalogue', '◫', 'Catalogue')}${navItem('monitor', '◌', 'Surveillance')}${navItem('device', '▣', 'Appareil')}${navItem('settings', '⚙', 'Réglages')}</nav>
       </main>
       <div id="modal-root"></div>
       <div id="toast-root" aria-live="polite"></div>
@@ -353,6 +357,24 @@ function deviceView() {
     <section class="section-heading device-results-heading"><div><div class="eyebrow small">RÉSULTAT DU CONTRÔLE</div><h2>Correspondances trouvées</h2></div><span class="result-count">${updates.filter(isCompatible).length} compatible${updates.filter(isCompatible).length > 1 ? 's' : ''}</span></section><section class="update-list">${updates.filter(isCompatible).map(updateCard).join('') || '<div class="empty-state"><h3>Aucune correspondance</h3><p>Nous n’avons pas trouvé de fiche pour cet appareil.</p></div>'}</section>`;
 }
 
+function formatDateTime(value) {
+  if (!value) return '—';
+  return new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(value));
+}
+
+function monitoringView() {
+  const latest = monitorSnapshots.at(-1);
+  const checks = Object.fromEntries((latest?.checks || []).map((check) => [check.name, check]));
+  const providers = ['apple', 'samsung', 'google'];
+  const overallOk = latest?.healthy === true;
+  const stateLabel = latest ? (overallOk ? 'Tous les systèmes sont sains' : 'Incident détecté') : 'En attente du premier contrôle';
+  const history = [...monitorSnapshots].reverse().slice(0, 12);
+  return `<section class="page-header"><div><div class="eyebrow small">OBSERVABILITÉ</div><h1>Surveillance des connecteurs</h1><p>Suivez la disponibilité de l’API et des sources officielles sans déclencher d’installation système.</p></div><div class="${overallOk ? 'safe-chip' : 'sync-chip'}"><span>${overallOk ? '✓' : '!'}</span> ${latest ? (overallOk ? 'Opérationnel' : 'Incident') : 'Pas encore contrôlé'}</div></section>
+    <section class="monitor-summary"><div class="monitor-hero ${overallOk ? 'is-ok' : 'is-down'}"><div class="monitor-orb">${latest ? (overallOk ? '✓' : '!') : '…'}</div><div><div class="panel-label">ÉTAT GLOBAL</div><h2>${stateLabel}</h2><p>${latest ? `Dernier contrôle : ${formatDateTime(latest.checkedAt)}` : 'Lancez le moniteur planifié pour alimenter cet historique.'}</p></div></div><div class="monitor-meta"><div><span>CONTRÔLES CONSERVÉS</span><strong>${monitorSnapshots.length}</strong></div><div><span>DERNIÈRE TRANSITION</span><strong>${latest?.event || '—'}</strong></div><div><span>SOURCE</span><strong>${monitorSnapshots.length ? 'API monitor' : 'En attente'}</strong></div></div></section>
+    <section class="monitor-provider-grid">${providers.map((provider) => { const check = checks[provider]; const ok = check?.ok === true; return `<article class="monitor-provider ${ok ? 'is-ok' : check ? 'is-down' : ''}"><div class="monitor-provider-head"><span class="feed-logo brand-${provider}">${provider.slice(0, 1).toUpperCase()}</span><span class="monitor-badge"><i></i>${check ? (ok ? 'OK' : 'Panne') : 'Inconnu'}</span></div><strong>${provider === 'apple' ? 'Apple' : provider === 'samsung' ? 'Samsung' : 'Google'}</strong><p>${esc(check?.detail || 'Aucune vérification enregistrée')}</p></article>`; }).join('')}</section>
+    <section class="monitor-history"><div class="section-heading"><div><div class="eyebrow small">HISTORIQUE</div><h2>Dernières vérifications</h2></div><span class="result-count">${monitorSnapshots.length} snapshot${monitorSnapshots.length > 1 ? 's' : ''}</span></div>${history.length ? `<div class="history-list">${history.map((snapshot) => `<div class="history-row"><span class="history-status ${snapshot.healthy ? 'ok' : 'down'}"><i></i>${snapshot.healthy ? 'Sain' : 'Incident'}</span><time>${formatDateTime(snapshot.checkedAt)}</time><span class="history-event">${snapshot.event || 'Contrôle périodique'}</span><span class="history-failures">${snapshot.checks.filter((check) => !check.ok).length ? `${snapshot.checks.filter((check) => !check.ok).length} échec(s)` : 'Aucun échec'}</span></div>`).join('')}</div>` : '<div class="empty-state"><span>◌</span><h3>Historique vide</h3><p>Exécutez <code>npm run monitor:feeds</code> pour enregistrer un premier contrôle.</p></div>'}</section>`;
+}
+
 function settingsView() {
   return `<section class="page-header"><div><div class="eyebrow small">CONFIGURATION LOCALE</div><h1>Paramètres</h1><p>Contrôlez la façon dont UpdateHub vous informe et vous protège.</p></div></section>
     <section class="settings-grid"><div class="settings-card"><div class="setting-group-title">Préférences d’affichage</div><label class="setting-row"><span><strong>Thème de l’application</strong><small>Optimisé pour les écrans de tablette</small></span><select id="theme-setting"><option value="dark" ${state.settings.theme === 'dark' ? 'selected' : ''}>Nocturne système</option><option value="light" ${state.settings.theme === 'light' ? 'selected' : ''}>Clair</option></select></label><label class="setting-row"><span><strong>Actualisation automatique</strong><small>Préparer le catalogue pour les futures sources en direct</small></span><button class="toggle ${state.settings.autoRefresh ? 'on' : ''}" data-setting="autoRefresh" aria-label="Actualisation automatique"><i></i></button></label></div><div class="settings-card"><div class="setting-group-title">Téléchargement et alertes</div><label class="setting-row"><span><strong>Wi-Fi uniquement</strong><small>Recommandé pour les fichiers de plusieurs gigaoctets</small></span><button class="toggle ${state.settings.wifiOnly ? 'on' : ''}" data-setting="wifiOnly" aria-label="Wi-Fi uniquement"><i></i></button></label><label class="setting-row"><span><strong>Alertes de disponibilité</strong><small>Notification lorsqu’une source correspond à votre profil</small></span><button class="toggle ${state.settings.notifications ? 'on' : ''}" data-setting="notifications" aria-label="Alertes de disponibilité"><i></i></button></label></div></section>
@@ -361,9 +383,10 @@ function settingsView() {
 
 function render() {
   document.documentElement.dataset.theme = state.settings.theme;
-  const content = state.view === 'catalogue' ? catalogueView() : state.view === 'device' ? deviceView() : state.view === 'settings' ? settingsView() : homeView();
+  const content = state.view === 'catalogue' ? catalogueView() : state.view === 'monitor' ? monitoringView() : state.view === 'device' ? deviceView() : state.view === 'settings' ? settingsView() : homeView();
   renderShell(content);
   bindViewEvents();
+  if (state.view === 'monitor') loadMonitorHistory();
 }
 
 function showToast(message) {
@@ -430,6 +453,22 @@ async function loadLiveFeeds() {
     render();
   } catch (error) {
     feedMode = 'fallback';
+  }
+}
+
+async function loadMonitorHistory() {
+  if (monitorLoading) return;
+  monitorLoading = true;
+  try {
+    const response = await fetch('/api/monitor/history', { headers: { accept: 'application/json' } });
+    if (!response.ok) throw new Error(`API ${response.status}`);
+    const payload = await response.json();
+    monitorSnapshots = Array.isArray(payload.history) ? payload.history : [];
+    if (state.view === 'monitor') render();
+  } catch (error) {
+    monitorSnapshots = [];
+  } finally {
+    monitorLoading = false;
   }
 }
 

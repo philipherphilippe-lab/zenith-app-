@@ -3,6 +3,7 @@ import { dirname } from 'node:path';
 
 const baseUrl = (process.env.UPDATEHUB_BASE_URL || 'http://127.0.0.1:3000').replace(/\/$/, '');
 const stateFile = process.env.MONITOR_STATE_FILE || '/tmp/updatehub-monitor-state.json';
+const historyFile = process.env.MONITOR_HISTORY_FILE || '/tmp/updatehub-connector-history.json';
 const timeoutMs = Number(process.env.MONITOR_TIMEOUT_MS || 15000);
 const providers = ['apple', 'samsung', 'google'];
 
@@ -70,6 +71,19 @@ async function writeState(state) {
   await writeFile(stateFile, JSON.stringify(state, null, 2));
 }
 
+async function appendHistory(snapshot) {
+  let history = [];
+  try {
+    history = JSON.parse(await readFile(historyFile, 'utf8'));
+    if (!Array.isArray(history)) history = [];
+  } catch {
+    history = [];
+  }
+  history.push(snapshot);
+  await mkdir(dirname(historyFile), { recursive: true });
+  await writeFile(historyFile, JSON.stringify(history.slice(-100), null, 2));
+}
+
 function changedState(previous, current) {
   if (previous.lastHealthy === null) return process.env.ALERT_ON_FIRST_RUN === 'true' ? (current ? 'recovered' : 'down') : null;
   if (previous.lastHealthy === true && current === false) return 'down';
@@ -129,5 +143,6 @@ if (event) {
 }
 
 await writeState({ lastHealthy: result.healthy, lastCheckedAt: result.checkedAt, lastAlertAt: event ? result.checkedAt : previous.lastAlertAt, lastEvent: event, notifications });
+await appendHistory({ ...result, event });
 console.log(JSON.stringify({ ...result, event, notifications }));
 process.exitCode = result.healthy ? 0 : 1;

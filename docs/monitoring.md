@@ -2,6 +2,8 @@
 
 Le script `scripts/monitor-feeds.mjs` teste `/api/health` puis les flux Apple, Samsung et Google. Il sort avec le code `0` lorsque tous les contrôles sont sains et avec le code `1` lorsqu’un contrôle échoue. Il conserve le dernier état dans `MONITOR_STATE_FILE` et notifie seulement lors d’un passage sain → panne ou panne → rétablissement.
 
+Chaque exécution ajoute aussi un snapshot dans `MONITOR_HISTORY_FILE`, limité aux 100 derniers contrôles. Le serveur expose ces données via `GET /api/monitor/history`, et la navigation **Surveillance** de l’interface affiche l’état courant de chaque connecteur ainsi que les transitions récentes. Le stockage par défaut est temporaire (`/tmp`) ; utilisez un chemin persistant sur un serveur dédié si l’historique doit survivre aux redémarrages.
+
 ## Lancement local
 
 ```bash

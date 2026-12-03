@@ -1,4 +1,5 @@
 import http from 'node:http';
+import { readFile } from 'node:fs/promises';
 import { existsSync, createReadStream } from 'node:fs';
 import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -8,6 +9,7 @@ const DIST = join(ROOT, 'dist');
 const PORT = Number(process.env.PORT || 3000);
 const CACHE_TTL_MS = 15 * 60 * 1000;
 const startedAt = Date.now();
+const HISTORY_FILE = process.env.MONITOR_HISTORY_FILE || '/tmp/updatehub-connector-history.json';
 
 const SOURCE_DEFINITIONS = {
   apple: {
@@ -175,6 +177,16 @@ async function allFeeds() {
   };
 }
 
+async function monitorHistory() {
+  try {
+    const content = await readFile(HISTORY_FILE, 'utf8');
+    const parsed = JSON.parse(content);
+    return { source: 'file', history: Array.isArray(parsed) ? parsed.slice(-100) : [] };
+  } catch {
+    return { source: 'empty', history: [] };
+  }
+}
+
 function sendJson(response, statusCode, body) {
   const payload = JSON.stringify(body);
   response.writeHead(statusCode, {
@@ -220,6 +232,7 @@ const server = http.createServer(async (request, response) => {
     if (url.pathname === '/api/health') {
       return sendJson(response, 200, { status: 'ok', service: 'updatehub-api', uptimeSeconds: Math.round((Date.now() - startedAt) / 1000), connectors: Object.keys(SOURCE_DEFINITIONS) });
     }
+    if (url.pathname === '/api/monitor/history') return sendJson(response, 200, await monitorHistory());
     if (url.pathname === '/api/feeds') return sendJson(response, 200, await allFeeds());
     const feedMatch = url.pathname.match(/^\/api\/feeds\/([a-z-]+)$/);
     if (feedMatch && SOURCE_DEFINITIONS[feedMatch[1]]) return sendJson(response, 200, await fetchConnector(feedMatch[1]));
