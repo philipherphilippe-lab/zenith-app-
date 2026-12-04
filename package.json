@@ -10,7 +10,8 @@
     "preview": "vite preview --host 0.0.0.0",
     "start": "node server/index.js",
     "serve": "npm run build && npm start",
-    "monitor:feeds": "node scripts/monitor-feeds.mjs"
+    "monitor:feeds": "node scripts/monitor-feeds.mjs",
+    "test:performance": "node scripts/performance-check.mjs"
   },
   "devDependencies": {
     "vite": "^6.1.0"
