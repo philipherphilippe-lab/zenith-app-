@@ -177,7 +177,12 @@ async function allFeeds() {
   };
 }
 
-async function monitorHistory() {
+function parseDays(value) {
+  const days = Number(value || 7);
+  return Number.isFinite(days) ? Math.min(90, Math.max(1, Math.floor(days))) : 7;
+}
+
+async function readMonitorHistory() {
   try {
     const content = await readFile(HISTORY_FILE, 'utf8');
     const parsed = JSON.parse(content);
@@ -185,6 +190,48 @@ async function monitorHistory() {
   } catch {
     return { source: 'empty', history: [] };
   }
+}
+
+async function monitorHistory(days) {
+  const result = await readMonitorHistory();
+  const cutoff = Date.now() - days * 24 * 60 * 60 * 1000;
+  const history = result.history.filter((snapshot) => {
+    const timestamp = Date.parse(snapshot.checkedAt || '');
+    return Number.isFinite(timestamp) && timestamp >= cutoff;
+  });
+  return { source: result.source, days, history };
+}
+
+function percentile(values, percentileValue) {
+  if (!values.length) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  const index = Math.min(sorted.length - 1, Math.ceil((percentileValue / 100) * sorted.length) - 1);
+  return Math.round(sorted[Math.max(0, index)] * 100) / 100;
+}
+
+async function monitorSummary(days) {
+  const historyResult = await monitorHistory(days);
+  const names = ['health', ...Object.keys(SOURCE_DEFINITIONS)];
+  const connectors = Object.fromEntries(names.map((name) => {
+    const checks = historyResult.history.flatMap((snapshot) => (snapshot.checks || []).filter((check) => check.name === name));
+    const latencies = checks.map((check) => Number(check.latencyMs)).filter(Number.isFinite);
+    const successful = checks.filter((check) => check.ok === true).length;
+    return [name, {
+      checks: checks.length,
+      availability: checks.length ? Math.round((successful / checks.length) * 10000) / 100 : null,
+      averageLatencyMs: latencies.length ? Math.round((latencies.reduce((sum, value) => sum + value, 0) / latencies.length) * 100) / 100 : null,
+      p95LatencyMs: percentile(latencies, 95),
+      failures: checks.length - successful
+    }];
+  }));
+  return {
+    source: historyResult.source,
+    periodDays: days,
+    samples: historyResult.history.length,
+    from: historyResult.history[0]?.checkedAt || null,
+    to: historyResult.history.at(-1)?.checkedAt || null,
+    connectors
+  };
 }
 
 function sendJson(response, statusCode, body) {
@@ -232,7 +279,8 @@ const server = http.createServer(async (request, response) => {
     if (url.pathname === '/api/health') {
       return sendJson(response, 200, { status: 'ok', service: 'updatehub-api', uptimeSeconds: Math.round((Date.now() - startedAt) / 1000), connectors: Object.keys(SOURCE_DEFINITIONS) });
     }
-    if (url.pathname === '/api/monitor/history') return sendJson(response, 200, await monitorHistory());
+    if (url.pathname === '/api/monitor/history') return sendJson(response, 200, await monitorHistory(parseDays(url.searchParams.get('days'))));
+    if (url.pathname === '/api/monitor/summary') return sendJson(response, 200, await monitorSummary(parseDays(url.searchParams.get('days'))));
     if (url.pathname === '/api/feeds') return sendJson(response, 200, await allFeeds());
     const feedMatch = url.pathname.match(/^\/api\/feeds\/([a-z-]+)$/);
     if (feedMatch && SOURCE_DEFINITIONS[feedMatch[1]]) return sendJson(response, 200, await fetchConnector(feedMatch[1]));

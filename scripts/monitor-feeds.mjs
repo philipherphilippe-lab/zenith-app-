@@ -12,6 +12,7 @@ function isoNow() {
 }
 
 async function fetchJson(path) {
+  const startedAt = performance.now();
   const response = await fetch(`${baseUrl}${path}`, {
     headers: { accept: 'application/json', 'user-agent': 'UpdateHub-monitor/1.0' },
     signal: AbortSignal.timeout(timeoutMs)
@@ -24,35 +25,36 @@ async function fetchJson(path) {
     body = { raw: text.slice(0, 300) };
   }
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  return body;
+  return { body, latencyMs: Math.round((performance.now() - startedAt) * 100) / 100 };
 }
 
 async function check() {
   const result = { checkedAt: isoNow(), baseUrl, healthy: true, checks: [] };
   try {
-    const health = await fetchJson('/api/health');
+    const { body: health, latencyMs } = await fetchJson('/api/health');
     const ok = health.status === 'ok';
-    result.checks.push({ name: 'health', ok, detail: ok ? 'API opérationnelle' : `status=${health.status}` });
+    result.checks.push({ name: 'health', ok, latencyMs, detail: ok ? 'API opérationnelle' : `status=${health.status}` });
     if (!ok) result.healthy = false;
   } catch (error) {
     result.healthy = false;
-    result.checks.push({ name: 'health', ok: false, detail: error.message });
+    result.checks.push({ name: 'health', ok: false, latencyMs: null, detail: error.message });
   }
 
   for (const provider of providers) {
     try {
-      const payload = await fetchJson(`/api/feeds/${provider}`);
+      const { body: payload, latencyMs } = await fetchJson(`/api/feeds/${provider}`);
       const ok = payload.provider === provider && payload.status === 'ok' && Array.isArray(payload.updates);
       const latest = payload.updates?.[0];
       result.checks.push({
         name: provider,
         ok,
+        latencyMs,
         detail: ok ? `${payload.brand}: ${latest?.version || 'publication reçue'}` : `status=${payload.status || 'inconnu'}`
       });
       if (!ok) result.healthy = false;
     } catch (error) {
       result.healthy = false;
-      result.checks.push({ name: provider, ok: false, detail: error.message });
+      result.checks.push({ name: provider, ok: false, latencyMs: null, detail: error.message });
     }
   }
   return result;
