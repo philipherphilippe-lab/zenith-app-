@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   analyze:
-    name: Analyze Python
+    name: Analyze JavaScript
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -24,9 +24,9 @@ jobs:
       - name: Initialize CodeQL
         uses: github/codeql-action/init@v3
         with:
-          languages: python
+          languages: javascript-typescript
 
       - name: Perform CodeQL analysis
         uses: github/codeql-action/analyze@v3
         with:
-          category: '/language:python'
+          category: '/language:javascript-typescript'
