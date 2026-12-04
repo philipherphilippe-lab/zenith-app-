@@ -1,5 +1,6 @@
 import './styles.css';
 import './monitoring.css';
+import Chart from 'chart.js/auto';
 
 const updates = [
   {
@@ -207,7 +208,9 @@ let officialFeeds = [
 
 let feedMode = 'fallback';
 let monitorSnapshots = [];
+let monitorSummary = null;
 let monitorLoading = false;
+let monitoringCharts = [];
 
 const devices = [
   { id: 'cidea', brand: 'Cidea', model: 'CM10017 Ultra', type: 'Tablette', platform: 'Android', icon: '▣' },
@@ -224,6 +227,7 @@ const state = {
   sort: 'recent',
   view: 'home',
   selected: null,
+  monitorDays: 7,
   device: JSON.parse(localStorage.getItem('updatehub-device') || 'null') || devices[0],
   settings: JSON.parse(localStorage.getItem('updatehub-settings') || 'null') || {
     theme: 'dark',
@@ -362,6 +366,62 @@ function formatDateTime(value) {
   return new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(value));
 }
 
+function renderMonitoringCharts() {
+  monitoringCharts.forEach((chart) => chart.destroy());
+  monitoringCharts = [];
+  if (state.view !== 'monitor') return;
+  const latencyCanvas = document.querySelector('#latency-chart');
+  const availabilityCanvas = document.querySelector('#availability-chart');
+  if (!latencyCanvas || !availabilityCanvas) return;
+
+  const history = monitorSnapshots.slice(-24);
+  const labels = history.map((snapshot) => formatDateTime(snapshot.checkedAt));
+  const colors = { apple: '#f5b84b', samsung: '#67d5ff', google: '#a78bfa' };
+  monitoringCharts.push(new Chart(latencyCanvas, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: ['apple', 'samsung', 'google'].map((provider) => ({
+        label: provider[0].toUpperCase() + provider.slice(1),
+        data: history.map((snapshot) => snapshot.checks?.find((check) => check.name === provider)?.latencyMs ?? null),
+        borderColor: colors[provider],
+        backgroundColor: `${colors[provider]}22`,
+        pointRadius: 3,
+        tension: 0.35,
+        spanGaps: true
+      }))
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { labels: { color: '#aab4c7', usePointStyle: true } } },
+      scales: {
+        x: { ticks: { color: '#77839a', maxRotation: 0, maxTicksLimit: 6 }, grid: { color: '#ffffff0d' } },
+        y: { beginAtZero: true, title: { display: true, text: 'ms', color: '#77839a' }, ticks: { color: '#77839a' }, grid: { color: '#ffffff0d' } }
+      }
+    }
+  }));
+
+  const providers = ['apple', 'samsung', 'google'];
+  const availability = providers.map((provider) => monitorSummary?.connectors?.[provider]?.availability ?? 0);
+  monitoringCharts.push(new Chart(availabilityCanvas, {
+    type: 'bar',
+    data: {
+      labels: providers.map((provider) => provider[0].toUpperCase() + provider.slice(1)),
+      datasets: [{ label: 'Disponibilité (%)', data: availability, backgroundColor: providers.map((provider) => colors[provider]), borderRadius: 8, borderSkipped: false }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { color: '#aab4c7' }, grid: { display: false } },
+        y: { min: 0, max: 100, ticks: { color: '#77839a', callback: (value) => `${value}%` }, grid: { color: '#ffffff0d' } }
+      }
+    }
+  }));
+}
+
 function monitoringView() {
   const latest = monitorSnapshots.at(-1);
   const checks = Object.fromEntries((latest?.checks || []).map((check) => [check.name, check]));
@@ -371,7 +431,8 @@ function monitoringView() {
   const history = [...monitorSnapshots].reverse().slice(0, 12);
   return `<section class="page-header"><div><div class="eyebrow small">OBSERVABILITÉ</div><h1>Surveillance des connecteurs</h1><p>Suivez la disponibilité de l’API et des sources officielles sans déclencher d’installation système.</p></div><div class="${overallOk ? 'safe-chip' : 'sync-chip'}"><span>${overallOk ? '✓' : '!'}</span> ${latest ? (overallOk ? 'Opérationnel' : 'Incident') : 'Pas encore contrôlé'}</div></section>
     <section class="monitor-summary"><div class="monitor-hero ${overallOk ? 'is-ok' : 'is-down'}"><div class="monitor-orb">${latest ? (overallOk ? '✓' : '!') : '…'}</div><div><div class="panel-label">ÉTAT GLOBAL</div><h2>${stateLabel}</h2><p>${latest ? `Dernier contrôle : ${formatDateTime(latest.checkedAt)}` : 'Lancez le moniteur planifié pour alimenter cet historique.'}</p></div></div><div class="monitor-meta"><div><span>CONTRÔLES CONSERVÉS</span><strong>${monitorSnapshots.length}</strong></div><div><span>DERNIÈRE TRANSITION</span><strong>${latest?.event || '—'}</strong></div><div><span>SOURCE</span><strong>${monitorSnapshots.length ? 'API monitor' : 'En attente'}</strong></div></div></section>
-    <section class="monitor-provider-grid">${providers.map((provider) => { const check = checks[provider]; const ok = check?.ok === true; return `<article class="monitor-provider ${ok ? 'is-ok' : check ? 'is-down' : ''}"><div class="monitor-provider-head"><span class="feed-logo brand-${provider}">${provider.slice(0, 1).toUpperCase()}</span><span class="monitor-badge"><i></i>${check ? (ok ? 'OK' : 'Panne') : 'Inconnu'}</span></div><strong>${provider === 'apple' ? 'Apple' : provider === 'samsung' ? 'Samsung' : 'Google'}</strong><p>${esc(check?.detail || 'Aucune vérification enregistrée')}</p></article>`; }).join('')}</section>
+    <section class="monitor-provider-grid">${providers.map((provider) => { const check = checks[provider]; const summary = monitorSummary?.connectors?.[provider]; const ok = check?.ok === true; return `<article class="monitor-provider ${ok ? 'is-ok' : check ? 'is-down' : ''}"><div class="monitor-provider-head"><span class="feed-logo brand-${provider}">${provider.slice(0, 1).toUpperCase()}</span><span class="monitor-badge"><i></i>${check ? (ok ? 'OK' : 'Panne') : 'Inconnu'}</span></div><strong>${provider === 'apple' ? 'Apple' : provider === 'samsung' ? 'Samsung' : 'Google'}</strong><p>${esc(check?.detail || 'Aucune vérification enregistrée')}</p><small>${summary?.averageLatencyMs != null ? `Moyenne ${summary.averageLatencyMs} ms · Disponibilité ${summary.availability}%` : 'Mesures en attente'}</small></article>`; }).join('')}</section>
+    <section class="monitor-charts"><article class="chart-card"><div class="section-heading"><div><div class="eyebrow small">TEMPS DE RÉPONSE</div><h2>Latence des connecteurs</h2></div><label class="period-select"><span class="sr-only">Période</span><select id="monitor-period"><option value="1" ${state.monitorDays === 1 ? 'selected' : ''}>24 h</option><option value="7" ${state.monitorDays === 7 ? 'selected' : ''}>7 jours</option><option value="30" ${state.monitorDays === 30 ? 'selected' : ''}>30 jours</option></select></label></div><div class="chart-wrap"><canvas id="latency-chart" aria-label="Graphique de latence des connecteurs"></canvas></div></article><article class="chart-card"><div class="section-heading"><div><div class="eyebrow small">FIABILITÉ</div><h2>Disponibilité</h2></div><span class="result-count">${monitorSummary?.periodDays || state.monitorDays} jour${(monitorSummary?.periodDays || state.monitorDays) > 1 ? 's' : ''}</span></div><div class="chart-wrap compact-chart"><canvas id="availability-chart" aria-label="Graphique de disponibilité des connecteurs"></canvas></div></article></section>
     <section class="monitor-history"><div class="section-heading"><div><div class="eyebrow small">HISTORIQUE</div><h2>Dernières vérifications</h2></div><span class="result-count">${monitorSnapshots.length} snapshot${monitorSnapshots.length > 1 ? 's' : ''}</span></div>${history.length ? `<div class="history-list">${history.map((snapshot) => `<div class="history-row"><span class="history-status ${snapshot.healthy ? 'ok' : 'down'}"><i></i>${snapshot.healthy ? 'Sain' : 'Incident'}</span><time>${formatDateTime(snapshot.checkedAt)}</time><span class="history-event">${snapshot.event || 'Contrôle périodique'}</span><span class="history-failures">${snapshot.checks.filter((check) => !check.ok).length ? `${snapshot.checks.filter((check) => !check.ok).length} échec(s)` : 'Aucun échec'}</span></div>`).join('')}</div>` : '<div class="empty-state"><span>◌</span><h3>Historique vide</h3><p>Exécutez <code>npm run monitor:feeds</code> pour enregistrer un premier contrôle.</p></div>'}</section>`;
 }
 
@@ -386,6 +447,7 @@ function render() {
   const content = state.view === 'catalogue' ? catalogueView() : state.view === 'monitor' ? monitoringView() : state.view === 'device' ? deviceView() : state.view === 'settings' ? settingsView() : homeView();
   renderShell(content);
   bindViewEvents();
+  renderMonitoringCharts();
   if (state.view === 'monitor') loadMonitorHistory();
 }
 
@@ -428,6 +490,8 @@ function bindViewEvents() {
   const theme = document.querySelector('#theme-setting');
   if (theme) theme.addEventListener('change', (event) => { state.settings.theme = event.target.value; persistSettings(); render(); });
   document.querySelectorAll('[data-setting]').forEach((button) => button.addEventListener('click', async () => { const key = button.dataset.setting; if (key === 'notifications' && !state.settings.notifications && 'Notification' in window) { const permission = await Notification.requestPermission(); if (permission !== 'granted') return showToast('Notifications non autorisées par le navigateur'); } state.settings[key] = !state.settings[key]; persistSettings(); render(); }));
+  const monitorPeriod = document.querySelector('#monitor-period');
+  if (monitorPeriod) monitorPeriod.addEventListener('change', (event) => { state.monitorDays = Number(event.target.value); loadMonitorHistory(); });
 }
 
 function persistSettings() { localStorage.setItem('updatehub-settings', JSON.stringify(state.settings)); }
@@ -460,10 +524,12 @@ async function loadMonitorHistory() {
   if (monitorLoading) return;
   monitorLoading = true;
   try {
-    const response = await fetch('/api/monitor/history', { headers: { accept: 'application/json' } });
-    if (!response.ok) throw new Error(`API ${response.status}`);
-    const payload = await response.json();
+    const query = `?days=${state.monitorDays}`;
+    const [historyResponse, summaryResponse] = await Promise.all([fetch(`/api/monitor/history${query}`, { headers: { accept: 'application/json' } }), fetch(`/api/monitor/summary${query}`, { headers: { accept: 'application/json' } })]);
+    if (!historyResponse.ok || !summaryResponse.ok) throw new Error('Réponse API monitoring invalide');
+    const [payload, summary] = await Promise.all([historyResponse.json(), summaryResponse.json()]);
     monitorSnapshots = Array.isArray(payload.history) ? payload.history : [];
+    monitorSummary = summary;
     if (state.view === 'monitor') render();
   } catch (error) {
     monitorSnapshots = [];
