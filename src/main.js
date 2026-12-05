@@ -219,6 +219,14 @@ const devices = [
   { id: 'galaxy', brand: 'Samsung', model: 'Galaxy Tab S10 Ultra', type: 'Tablette', platform: 'Android', icon: '▤' }
 ];
 
+const storedSettings = JSON.parse(localStorage.getItem('updatehub-settings') || 'null');
+const settings = storedSettings || { theme: 'light', wifiOnly: true, notifications: false, autoRefresh: true };
+if (!localStorage.getItem('updatehub-light-theme-v1')) {
+  settings.theme = 'light';
+  localStorage.setItem('updatehub-settings', JSON.stringify(settings));
+  localStorage.setItem('updatehub-light-theme-v1', '1');
+}
+
 const state = {
   query: '',
   brand: 'Toutes les marques',
@@ -229,12 +237,7 @@ const state = {
   selected: null,
   monitorDays: 7,
   device: JSON.parse(localStorage.getItem('updatehub-device') || 'null') || devices[0],
-  settings: JSON.parse(localStorage.getItem('updatehub-settings') || 'null') || {
-    theme: 'light',
-    wifiOnly: true,
-    notifications: false,
-    autoRefresh: true
-  }
+  settings
 };
 
 const app = document.querySelector('#app');
