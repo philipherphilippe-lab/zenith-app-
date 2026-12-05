@@ -492,12 +492,72 @@ function bindViewEvents() {
   if (detect) detect.addEventListener('click', () => showToast('Détection automatique bientôt disponible — choisissez un profil précis pour l’instant.'));
   const theme = document.querySelector('#theme-setting');
   if (theme) theme.addEventListener('change', (event) => { state.settings.theme = event.target.value; persistSettings(); render(); });
-  document.querySelectorAll('[data-setting]').forEach((button) => button.addEventListener('click', async () => { const key = button.dataset.setting; if (key === 'notifications' && !state.settings.notifications && 'Notification' in window) { const permission = await Notification.requestPermission(); if (permission !== 'granted') return showToast('Notifications non autorisées par le navigateur'); } state.settings[key] = !state.settings[key]; persistSettings(); render(); }));
+  document.querySelectorAll('[data-setting]').forEach((button) => button.addEventListener('click', async () => {
+    const key = button.dataset.setting;
+    if (key === 'notifications') {
+      const enabled = !state.settings.notifications;
+      const changed = enabled ? await enablePushNotifications() : await disablePushNotifications();
+      if (enabled && !changed) return;
+    }
+    state.settings[key] = !state.settings[key];
+    persistSettings();
+    render();
+  }));
   const monitorPeriod = document.querySelector('#monitor-period');
   if (monitorPeriod) monitorPeriod.addEventListener('change', (event) => { state.monitorDays = Number(event.target.value); loadMonitorHistory(); });
 }
 
 function persistSettings() { localStorage.setItem('updatehub-settings', JSON.stringify(state.settings)); }
+
+function vapidKeyToBytes(value) {
+  const padding = '='.repeat((4 - (value.length % 4)) % 4);
+  const base64 = (value + padding).replace(/-/g, '+').replace(/_/g, '/');
+  return Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
+}
+
+async function enablePushNotifications() {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+    showToast('Les notifications push ne sont pas prises en charge par ce navigateur');
+    return false;
+  }
+  const permission = await Notification.requestPermission();
+  if (permission !== 'granted') {
+    showToast('Permission de notification refusée');
+    return false;
+  }
+  try {
+    const keyResponse = await fetch('/api/push/public-key', { headers: { accept: 'application/json' } });
+    const configuration = await keyResponse.json();
+    if (!keyResponse.ok || !configuration.enabled || !configuration.publicKey) {
+      showToast('Notifications push pas encore configurées sur le serveur');
+      return false;
+    }
+    const registration = await navigator.serviceWorker.ready;
+    let subscription = await registration.pushManager.getSubscription();
+    if (!subscription) subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: vapidKeyToBytes(configuration.publicKey) });
+    const response = await fetch('/api/push/subscribe', { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify(subscription.toJSON()) });
+    if (!response.ok) throw new Error('Inscription push refusée');
+    showToast('Notifications push activées');
+    return true;
+  } catch {
+    showToast('Impossible d’activer les notifications push pour le moment');
+    return false;
+  }
+}
+
+async function disablePushNotifications() {
+  try {
+    const registration = await navigator.serviceWorker.ready;
+    const subscription = await registration.pushManager.getSubscription();
+    if (subscription) {
+      await fetch('/api/push/unsubscribe', { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify({ endpoint: subscription.endpoint }) });
+      await subscription.unsubscribe();
+    }
+    showToast('Notifications push désactivées');
+  } catch {
+    showToast('Impossible de désactiver les notifications push');
+  }
+}
 
 async function loadLiveFeeds() {
   try {

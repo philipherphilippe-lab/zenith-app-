@@ -11,12 +11,14 @@
     "start": "node server/index.js",
     "serve": "npm run build && npm start",
     "monitor:feeds": "node scripts/monitor-feeds.mjs",
-    "test:performance": "node scripts/performance-check.mjs"
+    "test:performance": "node scripts/performance-check.mjs",
+    "push:generate-keys": "web-push generate-vapid-keys"
   },
   "devDependencies": {
     "vite": "^6.1.0"
   },
   "dependencies": {
-    "chart.js": "^4.6.2"
+    "chart.js": "^4.6.2",
+    "web-push": "^4.0.0"
   }
 }

@@ -1,8 +1,12 @@
 import http from 'node:http';
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { existsSync, createReadStream } from 'node:fs';
 import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const webpush = require('web-push');
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const DIST = join(ROOT, 'dist');
@@ -10,6 +14,14 @@ const PORT = Number(process.env.PORT || 3000);
 const CACHE_TTL_MS = 15 * 60 * 1000;
 const startedAt = Date.now();
 const HISTORY_FILE = process.env.MONITOR_HISTORY_FILE || '/tmp/updatehub-connector-history.json';
+const PUSH_SUBSCRIPTIONS_FILE = process.env.PUSH_SUBSCRIPTIONS_FILE || '/tmp/updatehub-push-subscriptions.json';
+const PUSH_NOTIFICATION_STATE_FILE = process.env.PUSH_NOTIFICATION_STATE_FILE || '/tmp/updatehub-push-notification-state.json';
+const VAPID_PUBLIC_KEY = process.env.VAPID_PUBLIC_KEY || '';
+const VAPID_PRIVATE_KEY = process.env.VAPID_PRIVATE_KEY || '';
+const VAPID_SUBJECT = process.env.VAPID_SUBJECT || 'mailto:admin@updatehub.local';
+const PUSH_ENABLED = Boolean(VAPID_PUBLIC_KEY && VAPID_PRIVATE_KEY);
+
+if (PUSH_ENABLED) webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
 
 const SOURCE_DEFINITIONS = {
   apple: {
@@ -30,6 +42,60 @@ const SOURCE_DEFINITIONS = {
 };
 
 const cache = new Map();
+
+async function readJsonFile(path, fallback) {
+  try {
+    return JSON.parse(await readFile(path, 'utf8'));
+  } catch {
+    return fallback;
+  }
+}
+
+async function parseJsonBody(request) {
+  let body = '';
+  for await (const chunk of request) {
+    body += chunk;
+    if (body.length > 128 * 1024) throw new Error('Corps de requête trop volumineux');
+  }
+  return JSON.parse(body || '{}');
+}
+
+function validSubscription(subscription) {
+  return Boolean(subscription && typeof subscription.endpoint === 'string' && subscription.endpoint.startsWith('https://') && subscription.keys && typeof subscription.keys.p256dh === 'string' && typeof subscription.keys.auth === 'string');
+}
+
+async function saveSubscription(subscription) {
+  const subscriptions = await readJsonFile(PUSH_SUBSCRIPTIONS_FILE, []);
+  const next = [...subscriptions.filter((item) => item.endpoint !== subscription.endpoint), subscription].slice(-500);
+  await writeFile(PUSH_SUBSCRIPTIONS_FILE, JSON.stringify(next, null, 2));
+}
+
+async function removeSubscription(endpoint) {
+  const subscriptions = await readJsonFile(PUSH_SUBSCRIPTIONS_FILE, []);
+  await writeFile(PUSH_SUBSCRIPTIONS_FILE, JSON.stringify(subscriptions.filter((item) => item.endpoint !== endpoint), null, 2));
+}
+
+async function notifyNewUpdates(entries) {
+  if (!PUSH_ENABLED) return;
+  const subscriptions = await readJsonFile(PUSH_SUBSCRIPTIONS_FILE, []);
+  if (!subscriptions.length) return;
+  const notified = await readJsonFile(PUSH_NOTIFICATION_STATE_FILE, []);
+  const known = new Set(notified);
+  const freshUpdates = entries.flatMap((entry) => (entry.updates || []).map((update) => ({ ...update, brand: entry.brand, provider: entry.provider }))).filter((update) => update.id && !known.has(update.id));
+  if (!freshUpdates.length) return;
+  const update = freshUpdates[0];
+  const payload = JSON.stringify({ title: `Nouvelle mise à jour ${update.brand}`, body: `${update.title || update.version} — source officielle disponible.`, url: '/?view=catalogue', updateId: update.id });
+  const failedEndpoints = [];
+  await Promise.all(subscriptions.map(async (subscription) => {
+    try {
+      await webpush.sendNotification(subscription, payload);
+    } catch (error) {
+      if ([404, 410].includes(error.statusCode)) failedEndpoints.push(subscription.endpoint);
+    }
+  }));
+  await Promise.all(failedEndpoints.map(removeSubscription));
+  await writeFile(PUSH_NOTIFICATION_STATE_FILE, JSON.stringify([...new Set([...notified, ...freshUpdates.map((item) => item.id)])].slice(-500), null, 2));
+}
 
 function stripHtml(input) {
   return input
@@ -170,6 +236,7 @@ async function fetchConnector(key) {
 
 async function allFeeds() {
   const entries = await Promise.all(Object.keys(SOURCE_DEFINITIONS).map(fetchConnector));
+  void notifyNewUpdates(entries).catch((error) => console.error('Push notification error:', error));
   return {
     generatedAt: new Date().toISOString(),
     source: entries.some((entry) => entry.status === 'error') ? 'partial' : 'live',
@@ -270,17 +337,31 @@ async function serveStatic(response, pathname) {
 const server = http.createServer(async (request, response) => {
   const url = new URL(request.url || '/', `http://${request.headers.host || 'localhost'}`);
   if (request.method === 'OPTIONS') {
-    response.writeHead(204, { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET, OPTIONS', 'access-control-allow-headers': 'content-type' });
+    response.writeHead(204, { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET, POST, OPTIONS', 'access-control-allow-headers': 'content-type' });
     response.end();
     return;
   }
   try {
-    if (request.method !== 'GET') return sendJson(response, 405, { error: 'Méthode non autorisée' });
+    if (!['GET', 'POST'].includes(request.method)) return sendJson(response, 405, { error: 'Méthode non autorisée' });
     if (url.pathname === '/api/health') {
       return sendJson(response, 200, { status: 'ok', service: 'updatehub-api', uptimeSeconds: Math.round((Date.now() - startedAt) / 1000), connectors: Object.keys(SOURCE_DEFINITIONS) });
     }
     if (url.pathname === '/api/monitor/history') return sendJson(response, 200, await monitorHistory(parseDays(url.searchParams.get('days'))));
     if (url.pathname === '/api/monitor/summary') return sendJson(response, 200, await monitorSummary(parseDays(url.searchParams.get('days'))));
+    if (url.pathname === '/api/push/public-key' && request.method === 'GET') return sendJson(response, 200, { enabled: PUSH_ENABLED, publicKey: PUSH_ENABLED ? VAPID_PUBLIC_KEY : null });
+    if (url.pathname === '/api/push/subscribe' && request.method === 'POST') {
+      if (!PUSH_ENABLED) return sendJson(response, 503, { error: 'Notifications push non configurées sur ce serveur' });
+      const subscription = await parseJsonBody(request);
+      if (!validSubscription(subscription)) return sendJson(response, 400, { error: 'Abonnement push invalide' });
+      await saveSubscription(subscription);
+      return sendJson(response, 201, { ok: true, subscribed: true });
+    }
+    if (url.pathname === '/api/push/unsubscribe' && request.method === 'POST') {
+      const body = await parseJsonBody(request);
+      if (typeof body.endpoint !== 'string') return sendJson(response, 400, { error: 'Endpoint push manquant' });
+      await removeSubscription(body.endpoint);
+      return sendJson(response, 200, { ok: true, subscribed: false });
+    }
     if (url.pathname === '/api/feeds') return sendJson(response, 200, await allFeeds());
     const feedMatch = url.pathname.match(/^\/api\/feeds\/([a-z-]+)$/);
     if (feedMatch && SOURCE_DEFINITIONS[feedMatch[1]]) return sendJson(response, 200, await fetchConnector(feedMatch[1]));
