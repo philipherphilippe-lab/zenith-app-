@@ -63,3 +63,84 @@ button { border: 0; cursor: pointer; color: inherit; } a { color: inherit; text-
   .bottom-nav .nav-item { width: auto; padding: 6px 22px; display: grid; gap: 2px; justify-items: center; font-size: 8px; }
   .bottom-nav .nav-icon { font-size: 17px; }
 }
+
+/* Design refresh: surfaces nettes, hiérarchie calme et zones tactiles généreuses. */
+:root { --surface-raised: #16253b; --surface-deep: #0d1727; --focus-ring: rgba(34,211,238,.58); }
+:root[data-theme='light'] { --surface-raised: #f7faff; --surface-deep: #edf3fa; --focus-ring: rgba(8,145,178,.45); }
+body { background: var(--bg); }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 3px; }
+.sidebar { background: var(--surface-deep); border-right-color: rgba(151,173,207,.12); }
+.topbar { position: sticky; top: 0; z-index: 8; background: color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter: blur(14px); }
+.page-wrap { padding-top: 48px; }
+.nav-item { min-height: 44px; }
+.nav-item.active { background: rgba(34,211,238,.1); box-shadow: inset 3px 0 var(--cyan); }
+.hero-block { border-left: 1px solid rgba(34,211,238,.24); padding-left: clamp(18px, 2.4vw, 30px); }
+.hero-copy { max-width: 570px; color: var(--soft); }
+.primary-btn { min-height: 48px; padding-inline: 20px; }
+.ghost-btn { min-height: 48px; }
+.feed-card, .metric-card, .update-card, .device-panel, .device-picker, .settings-card, .monitor-hero, .monitor-meta, .monitor-provider, .monitor-history, .chart-card { background: var(--panel); box-shadow: 0 8px 26px rgba(0,0,0,.08); }
+.feed-card, .metric-card, .update-card { border-color: rgba(151,173,207,.18); }
+.feed-card:hover { transform: translateY(-2px); border-color: var(--cyan); }
+.update-card:hover { transform: translateX(4px); }
+.metric-card { min-height: 124px; }
+.accent-card { background: var(--surface-raised); border-color: rgba(34,211,238,.35); }
+.section-heading { margin-bottom: 21px; }
+.section-heading h2 { font-size: 22px; }
+.feed-section { margin-top: 20px; }
+.feed-card > strong { font-size: 14px; }
+.update-card { min-height: 88px; }
+.bottom-nav { background: rgba(13,23,39,.96); }
+:root[data-theme='light'] .bottom-nav { background: rgba(247,250,255,.96); }
+@media (min-width: 721px) and (max-width: 1100px) { .feed-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 720px) {
+  .page-wrap { padding-top: 28px; }
+  .hero-block { border-left: 0; padding-left: 0; }
+  .hero-block h1 { font-size: clamp(40px, 12vw, 52px); }
+  .section-heading h2 { font-size: 19px; }
+  .metric-card { min-height: 98px; }
+  .feed-card, .update-card { box-shadow: none; }
+}
+
+/* Direction B — Catalogue éditorial clair. */
+:root[data-theme='light'] {
+  --bg: #eef3f8;
+  --panel: #ffffff;
+  --panel-2: #f5f9fd;
+  --surface-raised: #ffffff;
+  --surface-deep: #f8fbfe;
+  --line: rgba(24, 53, 82, .14);
+  --muted: #63758a;
+  --soft: #24384d;
+  --cyan: #087f9d;
+  --blue: #245fc4;
+  --green: #168463;
+  --yellow: #a56a05;
+  --red: #b63d53;
+  --shadow: 0 12px 34px rgba(30, 57, 87, .09);
+  color: #172b40;
+}
+:root[data-theme='light'] body { background: #eef3f8; }
+:root[data-theme='light'] .sidebar { background: #f8fbfe; border-right-color: rgba(24,53,82,.12); }
+:root[data-theme='light'] .topbar { background: rgba(255,255,255,.9); }
+:root[data-theme='light'] .brand-mark { box-shadow: 0 4px 14px rgba(8,127,157,.12); }
+:root[data-theme='light'] .nav-item { color: #63758a; }
+:root[data-theme='light'] .nav-item:hover { background: #e8f4f7; color: #24384d; }
+:root[data-theme='light'] .nav-item.active { color: #12364c; background: #e3f3f6; box-shadow: inset 3px 0 #087f9d; }
+:root[data-theme='light'] .hero-block { border-left-color: rgba(8,127,157,.32); }
+:root[data-theme='light'] .hero-block h1, :root[data-theme='light'] .page-header h1 { color: #172b40; }
+:root[data-theme='light'] .hero-copy { color: #52677d; }
+:root[data-theme='light'] .hero-orbit { opacity: .7; }
+:root[data-theme='light'] .orbit-line { border-color: rgba(8,127,157,.3); }
+:root[data-theme='light'] .orbit-core { background: #e5f5f7; box-shadow: 0 10px 28px rgba(8,127,157,.1); }
+:root[data-theme='light'] .orbit-node { background: #fff; box-shadow: 0 5px 14px rgba(30,57,87,.1); }
+:root[data-theme='light'] .primary-btn { color: #fff; background: #087f9d; box-shadow: 0 8px 18px rgba(8,127,157,.2); }
+:root[data-theme='light'] .primary-btn:hover { background: #066b85; }
+:root[data-theme='light'] .ghost-btn { color: #24506b; border-color: rgba(24,53,82,.2); background: #fff; }
+:root[data-theme='light'] .ghost-btn:hover { background: #eaf4f7; }
+:root[data-theme='light'] .feed-card, :root[data-theme='light'] .metric-card, :root[data-theme='light'] .update-card, :root[data-theme='light'] .device-panel, :root[data-theme='light'] .device-picker, :root[data-theme='light'] .settings-card { background: #fff; box-shadow: var(--shadow); }
+:root[data-theme='light'] .feed-card:hover { background: #fbfdff; border-color: rgba(8,127,157,.5); }
+:root[data-theme='light'] .accent-card { background: #eaf6f7; border-color: rgba(8,127,157,.28); }
+:root[data-theme='light'] .security-pill { color: #167153; background: #e8f6f0; }
+:root[data-theme='light'] .security-high, :root[data-theme='light'] .security-critical { color: #956006; background: #fff5dc; }
+:root[data-theme='light'] .security-unknown { color: #63758a; background: #edf2f6; }
+:root[data-theme='light'] .bottom-nav { background: rgba(255,255,255,.96); }

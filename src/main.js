@@ -230,7 +230,7 @@ const state = {
   monitorDays: 7,
   device: JSON.parse(localStorage.getItem('updatehub-device') || 'null') || devices[0],
   settings: JSON.parse(localStorage.getItem('updatehub-settings') || 'null') || {
-    theme: 'dark',
+    theme: 'light',
     wifiOnly: true,
     notifications: false,
     autoRefresh: true
