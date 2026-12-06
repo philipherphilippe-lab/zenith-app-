@@ -213,10 +213,10 @@ let monitorLoading = false;
 let monitoringCharts = [];
 
 const devices = [
-  { id: 'cidea', brand: 'Cidea', model: 'CM10017 Ultra', type: 'Tablette', platform: 'Android', icon: '▣' },
-  { id: 'pixel', brand: 'Google', model: 'Pixel 9 Pro', type: 'Téléphone', platform: 'Android', icon: '◈' },
-  { id: 'ipad', brand: 'Apple', model: 'iPad Pro 11 pouces', type: 'Tablette', platform: 'iPadOS', icon: '▱' },
-  { id: 'galaxy', brand: 'Samsung', model: 'Galaxy Tab S10 Ultra', type: 'Tablette', platform: 'Android', icon: '▤' }
+  { id: 'cidea', brand: 'Cidea', model: 'CM10017 Ultra', type: 'Tablette', platform: 'Android', icon: '▣', variant: 'Non renseignée', region: 'Non renseignée', processor: 'Non renseigné', android: 'Non renseigné', build: 'Non renseigné', securityPatch: 'Non renseigné', support: 'À vérifier auprès du fabricant', source: 'https://cidealife.com/products/cm10017-ultra' },
+  { id: 'pixel', brand: 'Google', model: 'Pixel 9 Pro', type: 'Téléphone', platform: 'Android', icon: '◈', variant: 'Non renseignée', region: 'Non renseignée', processor: 'Non renseigné', android: 'Non renseigné', build: 'Non renseigné', securityPatch: 'Non renseigné', support: 'À vérifier par variante', source: 'https://support.google.com/pixelphone/' },
+  { id: 'ipad', brand: 'Apple', model: 'iPad Pro 11 pouces', type: 'Tablette', platform: 'iPadOS', icon: '▱', variant: 'Génération non renseignée', region: 'Non renseignée', processor: 'Non renseigné', android: 'Sans objet', build: 'Non renseigné', securityPatch: 'Non renseigné', support: 'À vérifier par génération', source: 'https://support.apple.com/' },
+  { id: 'galaxy', brand: 'Samsung', model: 'Galaxy Tab S10 Ultra', type: 'Tablette', platform: 'Android', icon: '▤', variant: 'Non renseignée', region: 'Non renseignée', processor: 'Non renseigné', android: 'Non renseigné', build: 'Non renseigné', securityPatch: 'Non renseigné', support: 'À vérifier par variante', source: 'https://security.samsungmobile.com/' }
 ];
 
 const storedSettings = JSON.parse(localStorage.getItem('updatehub-settings') || 'null');
@@ -237,10 +237,31 @@ const state = {
   selected: null,
   monitorDays: 7,
   device: JSON.parse(localStorage.getItem('updatehub-device') || 'null') || devices[0],
-  settings
+  settings,
+  fileInspection: JSON.parse(localStorage.getItem('updatehub-last-file') || 'null'),
+  fileHistory: JSON.parse(localStorage.getItem('updatehub-file-history') || '[]'),
+  deviceHistory: JSON.parse(localStorage.getItem('updatehub-device-history') || '[]'),
+  assistantAnswer: '',
+  diagnostic: null,
+  systemStatus: { loading: true, health: null, push: null },
+  pwaInstallAvailable: false
 };
 
 const app = document.querySelector('#app');
+let deferredInstallPrompt = null;
+
+window.addEventListener('beforeinstallprompt', (event) => {
+  event.preventDefault();
+  deferredInstallPrompt = event;
+  state.pwaInstallAvailable = true;
+  if (state.view === 'downloads') render();
+});
+
+window.addEventListener('appinstalled', () => {
+  deferredInstallPrompt = null;
+  state.pwaInstallAvailable = false;
+  showToast('UpdateHub est installé sur cet appareil');
+});
 
 function esc(value) {
   return String(value).replace(/[&<>'"]/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[char]));
@@ -286,11 +307,20 @@ function renderShell(content) {
         <nav class="nav-stack">
           ${navItem('home', '⌂', 'Vue d’ensemble')}
           ${navItem('catalogue', '◫', 'Catalogue')}
+          ${navItem('device', '▣', 'Passeport appareil')}
+          ${navItem('diagnostic', '⌁', 'Diagnostic')}
+          ${navItem('files', '□', 'Inspecteur de fichiers')}
+          ${navItem('compatibility', '◇', 'Compatibilité')}
+          ${navItem('radar', '◌', 'Update Radar')}
+          ${navItem('assistant', 'AI', 'Assistant')}
           ${navItem('monitor', '◌', 'Surveillance')}
-          ${navItem('device', '▣', 'Mon appareil')}
         </nav>
         <div class="sidebar-label lower-label">SYSTÈME</div>
         <nav class="nav-stack">
+          ${navItem('security', '⚿', 'Sécurité')}
+          ${navItem('downloads', '↓', 'Télécharger')}
+          ${navItem('admin', '▤', 'État technique')}
+          ${navItem('help', '?', 'Aide')}
           ${navItem('settings', '⚙', 'Paramètres')}
         </nav>
         <div class="sidebar-footer">
@@ -302,6 +332,7 @@ function renderShell(content) {
         <header class="topbar">
           <div class="mobile-brand"><div class="brand-mark"><span></span><span></span><span></span></div><strong>UpdateHub</strong></div>
           <div class="topbar-status"><span class="live-dot"></span> ${feedMode === 'live' ? 'Flux serveur actualisés' : 'Catalogue local'} <strong>${feedMode === 'live' ? 'maintenant' : 'repli sécurisé'}</strong></div>
+          <label class="global-search"><span>⌕</span><input id="global-search" type="search" value="${esc(state.query)}" placeholder="Rechercher un appareil…" aria-label="Recherche globale" /></label>
           <button class="device-pill" data-view="device"><span class="device-pill-icon">${state.device.icon}</span><span><small>APPAREIL SÉLECTIONNÉ</small>${esc(state.device.brand)} ${esc(state.device.model)}</span><b>⌄</b></button>
         </header>
         <div class="page-wrap">${content}</div>
@@ -359,9 +390,7 @@ function catalogueView() {
 }
 
 function deviceView() {
-  return `<section class="page-header"><div><div class="eyebrow small">COMPATIBILITÉ</div><h1>Mon appareil</h1><p>Sélectionnez un appareil pour voir uniquement les mises à jour qui peuvent lui correspondre.</p></div><div class="safe-chip"><span>✓</span> Vérification stricte</div></section>
-    <section class="device-layout"><div class="device-panel"><div class="panel-top"><span class="panel-label">APPAREIL ACTIF</span><span class="status-live"><i></i> Profil local</span></div><div class="device-hero"><div class="big-device-icon">${state.device.icon}</div><div><div class="device-brand">${esc(state.device.brand)}</div><h2>${esc(state.device.model)}</h2><p>${esc(state.device.type)} · ${esc(state.device.platform)}</p></div></div><div class="device-check"><div class="check-icon">✓</div><div><strong>Profil prêt</strong><p>Les résultats seront comparés à la marque et au modèle sélectionnés.</p></div></div><button class="primary-btn full" id="detect-device">⌁ Détecter mon appareil</button></div><div class="device-picker"><div class="panel-label">CHOISIR UN APPAREIL DE TEST</div>${devices.map((device) => `<button class="device-option ${device.id === state.device.id ? 'selected' : ''}" data-device="${device.id}"><span class="option-icon">${device.icon}</span><span><strong>${esc(device.brand)} ${esc(device.model)}</strong><small>${esc(device.type)} · ${esc(device.platform)}</small></span>${device.id === state.device.id ? '<b>✓</b>' : '<span>›</span>'}</button>`).join('')}</div></section>
-    <section class="section-heading device-results-heading"><div><div class="eyebrow small">RÉSULTAT DU CONTRÔLE</div><h2>Correspondances trouvées</h2></div><span class="result-count">${updates.filter(isCompatible).length} compatible${updates.filter(isCompatible).length > 1 ? 's' : ''}</span></section><section class="update-list">${updates.filter(isCompatible).map(updateCard).join('') || '<div class="empty-state"><h3>Aucune correspondance</h3><p>Nous n’avons pas trouvé de fiche pour cet appareil.</p></div>'}</section>`;
+  return devicePassportView();
 }
 
 function formatDateTime(value) {
@@ -445,9 +474,110 @@ function settingsView() {
     <div class="security-note"><span class="shield">✦</span><div><strong>Protection UpdateHub</strong><p>L’application n’efface jamais les composants système. Elle ouvre uniquement les pages officielles et bloque les mises à jour dont la compatibilité exacte n’est pas confirmée.</p></div></div>`;
 }
 
+function valueOrUnknown(value) { return value && value !== 'Non renseigné' ? esc(value) : '<span class="unknown-value">Non renseigné</span>'; }
+
+function devicePassportView() {
+  const device = state.device;
+  const compatible = updates.filter(isCompatible);
+  const history = state.deviceHistory.slice(-5).reverse();
+  return `<section class="page-header"><div><div class="eyebrow small">ZENITH DEVICE PASSPORT</div><h1>Passeport appareil</h1><p>Un profil local et modifiable. Les informations non fournies par l’utilisateur restent explicitement non renseignées.</p></div><span class="safe-chip"><span>✓</span> Lecture seule</span></section>
+    <section class="device-layout passport-layout"><div class="device-panel"><div class="panel-top"><span class="panel-label">PROFIL ACTIF</span><span class="status-live"><i></i> Stocké localement</span></div><div class="device-hero"><div class="big-device-icon">${device.icon || '▣'}</div><div><div class="device-brand">${esc(device.brand || 'Marque non renseignée')}</div><h2>${esc(device.model || 'Modèle non renseigné')}</h2><p>${esc(device.type || 'Type non renseigné')} · ${esc(device.platform || 'Plateforme non renseignée')}</p></div></div><div class="passport-grid"><div><small>VARIANTE</small><strong>${valueOrUnknown(device.variant)}</strong></div><div><small>RÉGION</small><strong>${valueOrUnknown(device.region)}</strong></div><div><small>PROCESSEUR</small><strong>${valueOrUnknown(device.processor)}</strong></div><div><small>ANDROID / OS</small><strong>${valueOrUnknown(device.android)}</strong></div><div><small>BUILD</small><strong>${valueOrUnknown(device.build)}</strong></div><div><small>CORRECTIF</small><strong>${valueOrUnknown(device.securityPatch)}</strong></div></div><div class="device-check"><div class="check-icon">i</div><div><strong>Support : ${esc(device.support || 'À vérifier')}</strong><p>La compatibilité exacte dépend de la variante, de la région et de la preuve fournie par le fabricant.</p></div></div></div><form class="device-picker" id="device-profile-form"><div class="panel-label">SAISIE MANUELLE DU PROFIL</div><label class="field-label">Marque<input name="brand" value="${esc(device.brand || '')}" required /></label><label class="field-label">Modèle exact<input name="model" value="${esc(device.model || '')}" required /></label><label class="field-label">Numéro de variante<input name="variant" value="${esc(device.variant || '')}" placeholder="Ex. SM-S918B" /></label><label class="field-label">Région / CSC<input name="region" value="${esc(device.region || '')}" placeholder="Ex. EUX, XEF…" /></label><label class="field-label">Version Android / OS<input name="android" value="${esc(device.android || '')}" /></label><label class="field-label">Numéro de build<input name="build" value="${esc(device.build || '')}" /></label><label class="field-label">Correctif de sécurité<input name="securityPatch" value="${esc(device.securityPatch || '')}" /></label><button class="primary-btn full" type="submit">Enregistrer le passeport</button><button class="ghost-btn full" type="button" id="detect-device">Lire les informations disponibles du navigateur</button></form></section>
+    <section class="section-heading device-results-heading"><div><div class="eyebrow small">PHONE TIMELINE</div><h2>Historique connu</h2></div><span class="result-count">${compatible.length} fiche${compatible.length > 1 ? 's' : ''} exacte${compatible.length > 1 ? 's' : ''}</span></section><section class="timeline-list">${compatible.length ? compatible.map((item) => `<article class="timeline-item"><span class="timeline-dot"></span><div><strong>${esc(item.version)}</strong><small>${esc(item.brand)} · ${formatDate(item.date)}</small><p>${esc(item.sourceName)} — ${esc(item.summary)}</p></div></article>`).join('') : '<div class="empty-state"><span>◌</span><h3>Historique non vérifié</h3><p>Complétez la variante et la région, puis consultez la source officielle. Aucun résultat exact n’est inventé.</p></div>'}</section>${history.length ? `<section class="analysis-history"><div class="section-heading"><div><div class="eyebrow small">HISTORIQUE LOCAL</div><h2>Profils consultés</h2></div></div>${history.map((entry) => `<div class="history-row"><span class="history-status ok"><i></i>Profil</span><time>${formatDateTime(entry.at)}</time><span class="history-event">${esc(entry.brand)} ${esc(entry.model)}</span><span class="history-failures">${esc(entry.variant || 'variante non renseignée')}</span></div>`).join('')}</section>` : ''}`;
+}
+
+function diagnosticView() {
+  const diagnostic = state.diagnostic;
+  const rows = diagnostic ? Object.entries(diagnostic).map(([label, value]) => `<div class="diagnostic-row"><span>${esc(label)}</span><strong>${esc(String(value))}</strong></div>`).join('') : '<div class="empty-state"><span>⌁</span><h3>Analyse non lancée</h3><p>Le navigateur ne peut pas lire les partitions système. L’analyse ci-dessous se limite aux informations autorisées par votre appareil.</p></div>';
+  return `<section class="page-header"><div><div class="eyebrow small">ZENITH SYSTEM HEALTH</div><h1>Diagnostic</h1><p>Analyse non destructive de l’environnement navigateur, du profil local et des capacités PWA.</p></div><span class="safe-chip"><span>✓</span> Aucune écriture système</span></section><section class="diagnostic-grid"><article class="settings-card"><div class="setting-group-title">ÉTAPES D’ANALYSE</div><ol class="diagnostic-steps"><li class="done">Profil UpdateHub chargé</li><li class="done">Service worker demandé</li><li class="${diagnostic ? 'done' : ''}">Capacités du navigateur mesurées</li><li>Compatibilité fabricant à confirmer par source</li></ol><button class="primary-btn full" id="run-diagnostic">Lancer l’analyse locale</button></article><article class="settings-card"><div class="setting-group-title">RÉSULTAT STRUCTURÉ</div><div class="diagnostic-results">${rows}</div></article></section><div class="security-note"><span class="shield">!</span><div><strong>Limite importante</strong><p>Une PWA ne peut pas lire de façon fiable le numéro de build Android, la variante matérielle ou l’espace système sans API native et consentement adapté. Saisissez ces valeurs dans le passeport appareil si vous les connaissez.</p></div></div>`;
+}
+
+function formatBytes(bytes) {
+  if (!Number.isFinite(bytes)) return '—';
+  if (bytes < 1024) return `${bytes} o`;
+  const units = ['Ko', 'Mo', 'Go', 'To'];
+  let value = bytes / 1024;
+  let unit = units[0];
+  for (let index = 1; value >= 1024 && index < units.length; index += 1) { value /= 1024; unit = units[index]; }
+  return `${value.toFixed(value >= 10 ? 1 : 2)} ${unit}`;
+}
+
+function detectFileKind(file) {
+  const name = file.name.toLowerCase();
+  if (/\.zip$|\.7z$|\.rar$|\.tar$/.test(name)) return 'Archive — le contenu n’est pas inspecté automatiquement';
+  if (/\.apk$/.test(name)) return 'APK Android — signature et compatibilité non vérifiées';
+  if (/\.img$|\.bin$|\.iso$|\.payload$|\.tar\.md5$/.test(name)) return 'Fichier système potentiel — installation désactivée';
+  if (/\.pdf$/.test(name)) return 'Document PDF';
+  return file.type || 'Type inconnu';
+}
+
+async function inspectFile(file) {
+  const buffer = await file.arrayBuffer();
+  const digest = await crypto.subtle.digest('SHA-256', buffer);
+  const hash = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+  const result = { name: file.name, size: file.size, type: detectFileKind(file), mime: file.type || 'non fourni', sha256: hash, modified: file.lastModified ? new Date(file.lastModified).toISOString() : null, inspectedAt: new Date().toISOString(), provenance: 'Non déterminable depuis le navigateur', compatibility: 'Non vérifiée', warning: 'Aucune installation ni certification de sécurité ne sera effectuée par UpdateHub.' };
+  state.fileInspection = result;
+  state.fileHistory = [result, ...state.fileHistory.filter((entry) => entry.sha256 !== hash)].slice(0, 10);
+  localStorage.setItem('updatehub-last-file', JSON.stringify(result));
+  localStorage.setItem('updatehub-file-history', JSON.stringify(state.fileHistory));
+  render();
+}
+
+function fileInspectorView() {
+  const file = state.fileInspection;
+  const result = file ? `<div class="file-result"><div class="file-result-head"><span class="file-icon">□</span><div><strong>${esc(file.name)}</strong><small>${esc(file.type)}</small></div></div><div class="diagnostic-row"><span>Taille</span><strong>${formatBytes(file.size)}</strong></div><div class="diagnostic-row"><span>MIME déclaré</span><strong>${esc(file.mime)}</strong></div><div class="diagnostic-row hash-row"><span>SHA-256</span><code>${esc(file.sha256)}</code></div><div class="diagnostic-row"><span>Provenance</span><strong class="warning-text">${esc(file.provenance)}</strong></div><div class="diagnostic-row"><span>Compatibilité</span><strong class="warning-text">${esc(file.compatibility)}</strong></div><div class="detail-warning"><span>!</span><p>${esc(file.warning)}</p></div></div>` : '<div class="empty-state"><span>□</span><h3>Aucun fichier analysé</h3><p>Sélectionnez un fichier local. Il ne sera pas envoyé au serveur : le hash est calculé dans votre navigateur.</p></div>';
+  return `<section class="page-header"><div><div class="eyebrow small">ZENITH FILE INSPECTOR</div><h1>Inspecteur de fichiers</h1><p>Analyse locale du nom, du type, de la taille et de l’empreinte cryptographique. Aucun fichier n’est téléversé.</p></div><span class="safe-chip"><span>✓</span> Local uniquement</span></section><section class="file-inspector-grid"><article class="settings-card file-drop-card"><div class="file-drop-icon">⌁</div><h2>Sélectionner un fichier</h2><p>Firmware, archive, APK ou document. La provenance et la compatibilité restent à vérifier séparément.</p><label class="primary-btn file-input-label">Choisir un fichier<input id="file-input" type="file" /></label><button class="ghost-btn full" type="button" id="clear-file">Effacer le résultat</button></article><article class="settings-card"><div class="setting-group-title">RÉSULTAT DE VÉRIFICATION</div>${result}</article></section><section class="analysis-history"><div class="section-heading"><div><div class="eyebrow small">HISTORIQUE LOCAL</div><h2>Fichiers déjà contrôlés</h2></div><span class="result-count">${state.fileHistory.length}</span></div>${state.fileHistory.length ? state.fileHistory.map((entry) => `<div class="history-row"><span class="history-status ok"><i></i>SHA-256</span><time>${formatDateTime(entry.inspectedAt)}</time><span class="history-event">${esc(entry.name)}</span><span class="history-failures">${formatBytes(entry.size)}</span></div>`).join('') : '<div class="empty-state"><p>Votre historique local est vide.</p></div>'}</section>`;
+}
+
+function compatibilityStatus(item) {
+  if (item.brand !== state.device.brand || item.model !== state.device.model) return { label: 'Non vérifiée', className: 'unknown', detail: 'La fiche ne correspond pas exactement au modèle sélectionné.' };
+  if (!state.device.variant || state.device.variant === 'Non renseignée' || !state.device.region || state.device.region === 'Non renseignée') return { label: 'Compatibilité partielle', className: 'partial', detail: 'Marque et modèle correspondent, mais la variante ou la région n’est pas renseignée.' };
+  return { label: 'Correspondance de catalogue', className: 'confirmed', detail: 'La marque et le modèle correspondent à la fiche officielle ; la variante doit encore être contrôlée sur la source.' };
+}
+
+function compatibilityView() {
+  const candidates = updates.filter((item) => item.brand === state.device.brand);
+  return `<section class="page-header"><div><div class="eyebrow small">ZENITH COMPATIBILITY ENGINE</div><h1>Compatibilité</h1><p>Comparaison prudente entre votre passeport local et les fiches disponibles. Une absence de preuve n’est jamais transformée en compatibilité.</p></div><span class="sync-chip">Profil : ${esc(state.device.brand)} ${esc(state.device.model)}</span></section><div class="compatibility-banner"><strong>Règle de décision</strong><span>Modèle exact requis · variante et région recommandées · source officielle obligatoire</span></div><section class="compatibility-list">${candidates.length ? candidates.map((item) => { const result = compatibilityStatus(item); return `<article class="compatibility-card"><div class="card-brand-logo brand-${item.brand.toLowerCase()}">${item.brand.slice(0, 1)}</div><div class="update-main"><div class="update-kicker"><span>${esc(item.brand)}</span><i>•</i><span>${esc(item.model)}</span></div><h3>${esc(item.version)}</h3><p>${esc(result.detail)}</p><small>Preuve : ${esc(item.sourceName)} · publication ${formatDate(item.date)}</small></div><span class="compatibility-badge ${result.className}">${result.label}</span></article>`; }).join('') : '<div class="empty-state"><span>⌁</span><h3>Aucune fiche correspondante</h3><p>La base locale ne contient pas de preuve pour ce modèle. Consultez le fabricant.</p></div>'}</section>`;
+}
+
+function radarView() {
+  return `<section class="page-header"><div><div class="eyebrow small">ZENITH UPDATE RADAR</div><h1>Radar des publications</h1><p>Suivi des connecteurs et des publications connues. Les données serveur sont distinguées du catalogue local.</p></div><span class="sync-chip"><span class="live-dot"></span> ${feedMode === 'live' ? 'Flux live' : 'Repli contrôlé'}</span></section>${feedSection('SOURCES CONTRÔLÉES', 'Publications officielles')}<section class="timeline-list">${filteredUpdates().map((item) => `<article class="timeline-item"><span class="timeline-dot"></span><div><strong>${esc(item.version)}</strong><small>${esc(item.brand)} · ${formatDate(item.date)} · ${esc(item.sourceName)}</small><p>${esc(item.summary)}</p><a href="${esc(item.source)}" target="_blank" rel="noopener noreferrer" class="text-btn">Ouvrir la source ↗</a></div></article>`).join('')}</section>`;
+}
+
+function securityView() {
+  const health = state.systemStatus.health;
+  const push = state.systemStatus.push;
+  return `<section class="page-header"><div><div class="eyebrow small">ZENITH SECURITY CENTER</div><h1>Sécurité et santé</h1><p>État mesuré de la plateforme publique et rappel des protections réellement disponibles.</p></div><span class="safe-chip"><span>✓</span> Lecture seule</span></section><section class="security-grid"><article class="settings-card"><div class="setting-group-title">ÉTAT DU SERVEUR</div><div class="status-line"><span class="status-indicator ${health?.status === 'ok' ? 'ok' : 'unknown'}"></span><strong>${health?.status === 'ok' ? 'API opérationnelle' : 'État non confirmé'}</strong></div><div class="diagnostic-row"><span>Service</span><strong>${esc(health?.service || 'Non mesuré')}</strong></div><div class="diagnostic-row"><span>Connecteurs prioritaires</span><strong>${health?.connectors?.length || 0}</strong></div><div class="diagnostic-row"><span>Vérification</span><strong>${health ? 'Réponse API reçue' : 'En attente'}</strong></div></article><article class="settings-card"><div class="setting-group-title">NOTIFICATIONS</div><div class="status-line"><span class="status-indicator ${push?.enabled ? 'ok' : 'unknown'}"></span><strong>${push?.enabled ? 'Web Push configuré' : 'Web Push non confirmé'}</strong></div><div class="diagnostic-row"><span>Abonnement local</span><strong>${state.settings.notifications ? 'Activé' : 'Non activé'}</strong></div><div class="diagnostic-row"><span>Clé publique</span><strong>${push?.publicKey ? 'Présente côté serveur' : 'Non disponible'}</strong></div></article></section><div class="security-note"><span class="shield">!</span><div><strong>Ce que le site ne fait jamais</strong><p>Pas d’installation automatique, pas de flashage, pas de contournement des protections, pas de certification d’un fichier sur un seul contrôle.</p></div></div>`;
+}
+
+function downloadsView() {
+  return `<section class="page-header"><div><div class="eyebrow small">DISTRIBUTION OFFICIELLE</div><h1>Télécharger UpdateHub</h1><p>Cette page ne présente que les modes de distribution réellement disponibles.</p></div><span class="safe-chip"><span>✓</span> Sources contrôlées</span></section><section class="download-grid"><article class="settings-card download-card"><div class="download-icon">WEB</div><h2>PWA installable</h2><p>Version web actuelle, installable depuis Chrome ou Safari selon l’appareil. Service worker et cache hors connexion actifs.</p><strong>Version ${esc(document.querySelector('meta[name="app-version"]')?.content || '0.1.0')}</strong>${state.pwaInstallAvailable ? '<button class="primary-btn full" id="install-pwa">Installer maintenant</button>' : '<p class="download-note">Utilisez le menu du navigateur : « Installer l’application » ou « Ajouter à l’écran d’accueil ».</p>'}</article><article class="settings-card download-card unavailable"><div class="download-icon">APK</div><h2>Application Android native</h2><p>Aucun APK officiel signé et vérifié n’est actuellement publié dans ce projet.</p><span class="result-count">Non disponible — aucun faux téléchargement</span></article><article class="settings-card download-card unavailable"><div class="download-icon">iOS</div><h2>Application iPhone native</h2><p>Aucune application App Store officielle n’est actuellement publiée. Sur iPhone, utilisez l’installation PWA depuis Safari.</p><span class="result-count">App Store non publié</span></article></section><section class="security-note"><span class="shield">i</span><div><strong>Installation sûre</strong><p>Un APK ne sera ajouté que lorsqu’un artefact signé, son empreinte SHA-256, son éditeur et sa procédure de mise à jour auront été vérifiés.</p></div></section>`;
+}
+
+function assistantResponse(question) {
+  const text = question.toLowerCase();
+  if (text.includes('fichier') || text.includes('apk') || text.includes('firmware')) return 'Utilisez Inspecteur de fichiers pour calculer le SHA-256 localement. UpdateHub ne certifie pas automatiquement la provenance, ne télécharge pas le fichier et ne l’installe jamais.';
+  if (text.includes('compatible') || text.includes('compatibilité')) return `Pour ${state.device.brand} ${state.device.model}, la compatibilité reste non vérifiée tant que la variante et la région ne sont pas comparées à la source fabricant.`;
+  if (text.includes('mise à jour') || text.includes('update')) return 'Consultez le Radar ou le Catalogue. Chaque fiche doit renvoyer vers une source officielle ; les projets communautaires ne sont pas mélangés aux publications fabricants.';
+  if (text.includes('samsung') || text.includes('android')) return 'Saisissez le modèle exact, la variante et la région dans le Passeport appareil. Un navigateur ne peut pas lire de manière fiable toutes les informations système Android.';
+  return 'Je peux vous guider sur le passeport appareil, le diagnostic navigateur, l’inspection SHA-256, la compatibilité et les sources officielles. Les réponses restent limitées aux informations vérifiées présentes dans UpdateHub.';
+}
+
+function assistantView() {
+  return `<section class="page-header"><div><div class="eyebrow small">ZENITH AI — MODE SÛR</div><h1>Assistant technique</h1><p>Assistant local de guidage. Il ne prétend pas être connecté à une base IA distante et n’invente ni fichier ni compatibilité.</p></div><span class="safe-chip"><span>✓</span> Réponses prudentes</span></section><section class="assistant-layout"><article class="settings-card"><div class="setting-group-title">QUESTION</div><label class="field-label">Décrivez votre problème<textarea id="assistant-question" rows="6" placeholder="Ex. Comment vérifier un fichier pour mon modèle ?"></textarea></label><button class="primary-btn full" id="ask-assistant">Analyser la demande</button></article><article class="settings-card assistant-answer"><div class="setting-group-title">RÉPONSE</div>${state.assistantAnswer ? `<p>${esc(state.assistantAnswer)}</p>` : '<div class="empty-state"><span>AI</span><h3>En attente d’une question</h3><p>La réponse sera générée à partir des règles de sécurité et des données disponibles localement.</p></div>'}</article></section><div class="security-note"><span class="shield">!</span><div><strong>Pas d’action risquée</strong><p>L’assistant ne peut pas flasher, effacer, contourner une protection ou confirmer une compatibilité sans preuve.</p></div></div>`;
+}
+
+function helpView() {
+  return `<section class="page-header"><div><div class="eyebrow small">ZENITH SUPPORT</div><h1>Aide et limites</h1><p>Guides courts pour utiliser UpdateHub sans confondre catalogue, analyse et installation système.</p></div></section><section class="help-grid"><article class="settings-card"><div class="setting-group-title">AVANT UNE MISE À JOUR</div><h2>Préparer l’appareil</h2><p>Vérifiez le modèle exact, la variante, la région, la source du fabricant et sauvegardez vos données. Ne supprimez aucun composant système.</p></article><article class="settings-card"><div class="setting-group-title">FICHIER LOCAL</div><h2>Vérifier sans installer</h2><p>Inspecteur de fichiers calcule l’empreinte SHA-256 dans le navigateur. Cela ne remplace pas une signature officielle ni une vérification de compatibilité.</p></article><article class="settings-card"><div class="setting-group-title">APPLICATIONS NATIVES</div><h2>Ce qui nécessite un autre outil</h2><p>Lecture complète Android, USB, récupération et flashage nécessitent une application native ou un logiciel ordinateur officiellement documenté.</p></article><article class="settings-card"><div class="setting-group-title">DONNÉES</div><h2>Ce qui reste à intégrer</h2><p>Comptes, communauté, modération, base durable et administration nécessitent une base de données, une authentification et des rôles. Ils ne sont pas simulés ici.</p></article></section>`;
+}
+
+function adminView() {
+  const health = state.systemStatus.health;
+  return `<section class="page-header"><div><div class="eyebrow small">ZENITH ADMIN INTELLIGENCE</div><h1>État technique</h1><p>Vue publique en lecture seule. Les commandes d’administration restent masquées car aucune authentification ni autorisation n’est encore configurée.</p></div><span class="sync-chip">Accès lecture seule</span></section><section class="metrics-row"><div class="metric-card"><div class="metric-label">API</div><div class="metric-value">${health?.status === 'ok' ? 'OK' : '—'}</div><div class="metric-meta muted">/api/health</div></div><div class="metric-card"><div class="metric-label">CONNECTEURS</div><div class="metric-value">${health?.connectors?.length || '—'}</div><div class="metric-meta muted">Prioritaires déclarés</div></div><div class="metric-card"><div class="metric-label">MONITORING</div><div class="metric-value">${monitorSnapshots.length || '—'}</div><div class="metric-meta muted">Snapshots disponibles</div></div></section><div class="security-note"><span class="shield">i</span><div><strong>Administration non activée</strong><p>La gestion des utilisateurs, contenus, fichiers signalés, sauvegardes et incidents sera ajoutée avec une base de données et une authentification à rôles. Aucun bouton d’administration fictif n’est affiché.</p></div></div>`;
+}
+
 function render() {
   document.documentElement.dataset.theme = state.settings.theme;
-  const content = state.view === 'catalogue' ? catalogueView() : state.view === 'monitor' ? monitoringView() : state.view === 'device' ? deviceView() : state.view === 'settings' ? settingsView() : homeView();
+  const content = state.view === 'catalogue' ? catalogueView() : state.view === 'monitor' ? monitoringView() : state.view === 'device' ? deviceView() : state.view === 'diagnostic' ? diagnosticView() : state.view === 'files' ? fileInspectorView() : state.view === 'compatibility' ? compatibilityView() : state.view === 'radar' ? radarView() : state.view === 'security' ? securityView() : state.view === 'downloads' ? downloadsView() : state.view === 'assistant' ? assistantView() : state.view === 'admin' ? adminView() : state.view === 'help' ? helpView() : state.view === 'settings' ? settingsView() : homeView();
   renderShell(content);
   bindViewEvents();
   renderMonitoringCharts();
@@ -475,6 +605,8 @@ function bindShellEvents() {
 function bindViewEvents() {
   document.querySelectorAll('[data-update]').forEach((card) => card.addEventListener('click', () => { const item = updates.find((entry) => entry.id === card.dataset.update); if (item) showUpdate(item); }));
   document.querySelectorAll('[data-close-modal]').forEach((el) => el.addEventListener('click', (event) => { if (event.target === el || el.classList.contains('modal-close')) document.querySelector('#modal-root').innerHTML = ''; }));
+  const globalSearch = document.querySelector('#global-search');
+  if (globalSearch) globalSearch.addEventListener('change', (event) => { state.query = event.target.value; state.view = 'catalogue'; render(); });
   const search = document.querySelector('#search-input');
   if (search) { search.addEventListener('input', (event) => { state.query = event.target.value; const cursor = event.target.selectionStart; render(); const next = document.querySelector('#search-input'); next.focus(); next.setSelectionRange(cursor, cursor); }); }
   const brand = document.querySelector('#brand-filter');
@@ -487,9 +619,22 @@ function bindViewEvents() {
   if (sort) sort.addEventListener('click', () => { state.sort = state.sort === 'recent' ? 'brand' : 'recent'; render(); });
   const reset = document.querySelector('#reset-filters');
   if (reset) reset.addEventListener('click', () => { state.query = ''; state.brand = 'Toutes les marques'; state.kind = 'Tous les appareils'; state.security = 'Tous les niveaux'; render(); });
-  document.querySelectorAll('[data-device]').forEach((button) => button.addEventListener('click', () => { state.device = devices.find((device) => device.id === button.dataset.device); localStorage.setItem('updatehub-device', JSON.stringify(state.device)); showToast(`Profil ${state.device.brand} ${state.device.model} sélectionné`); render(); }));
+  document.querySelectorAll('[data-device]').forEach((button) => button.addEventListener('click', () => { state.device = devices.find((device) => device.id === button.dataset.device); localStorage.setItem('updatehub-device', JSON.stringify(state.device)); state.deviceHistory = [{ at: new Date().toISOString(), brand: state.device.brand, model: state.device.model, variant: state.device.variant }, ...state.deviceHistory].slice(0, 20); localStorage.setItem('updatehub-device-history', JSON.stringify(state.deviceHistory)); showToast(`Profil ${state.device.brand} ${state.device.model} sélectionné`); render(); }));
+  const profileForm = document.querySelector('#device-profile-form');
+  if (profileForm) profileForm.addEventListener('submit', (event) => { event.preventDefault(); const data = Object.fromEntries(new FormData(profileForm).entries()); const existing = devices.find((device) => device.brand.toLowerCase() === String(data.brand).toLowerCase() && device.model.toLowerCase() === String(data.model).toLowerCase()); state.device = { ...(existing || { id: `custom-${Date.now()}`, type: 'Appareil', platform: 'Non renseignée', icon: '▣', support: 'À vérifier auprès du fabricant', source: '' }), ...data, brand: String(data.brand).trim(), model: String(data.model).trim() }; localStorage.setItem('updatehub-device', JSON.stringify(state.device)); state.deviceHistory = [{ at: new Date().toISOString(), brand: state.device.brand, model: state.device.model, variant: state.device.variant }, ...state.deviceHistory].slice(0, 20); localStorage.setItem('updatehub-device-history', JSON.stringify(state.deviceHistory)); showToast('Passeport appareil enregistré localement'); render(); });
   const detect = document.querySelector('#detect-device');
-  if (detect) detect.addEventListener('click', () => showToast('Détection automatique bientôt disponible — choisissez un profil précis pour l’instant.'));
+  if (detect) detect.addEventListener('click', () => { const facts = { userAgent: navigator.userAgent, langue: navigator.language, plateforme: navigator.platform || 'Non fournie', connexion: navigator.onLine ? 'En ligne' : 'Hors ligne', serviceWorker: 'serviceWorker' in navigator ? 'Disponible' : 'Non disponible', push: 'PushManager' in window ? 'Disponible' : 'Non disponible' }; state.diagnostic = facts; state.view = 'diagnostic'; render(); });
+  const runDiagnostic = document.querySelector('#run-diagnostic');
+  if (runDiagnostic) runDiagnostic.addEventListener('click', async () => { const facts = { userAgent: navigator.userAgent, langue: navigator.language, plateforme: navigator.platform || 'Non fournie', connexion: navigator.onLine ? 'En ligne' : 'Hors ligne', serviceWorker: 'serviceWorker' in navigator ? 'Disponible' : 'Non disponible', push: 'PushManager' in window ? 'Disponible' : 'Non disponible' }; if (navigator.storage?.estimate) { const estimate = await navigator.storage.estimate(); facts.stockage = `${formatBytes(estimate.usage || 0)} utilisés / ${formatBytes(estimate.quota || 0)} disponibles`; } state.diagnostic = facts; render(); showToast('Analyse locale terminée'); });
+  const fileInput = document.querySelector('#file-input');
+  if (fileInput) fileInput.addEventListener('change', async (event) => { const file = event.target.files?.[0]; if (!file) return; try { await inspectFile(file); } catch { showToast('Impossible de calculer l’empreinte du fichier'); } });
+  const clearFile = document.querySelector('#clear-file');
+  if (clearFile) clearFile.addEventListener('click', () => { state.fileInspection = null; localStorage.removeItem('updatehub-last-file'); render(); });
+  const installPwa = document.querySelector('#install-pwa');
+  if (installPwa) installPwa.addEventListener('click', async () => { if (!deferredInstallPrompt) return; deferredInstallPrompt.prompt(); await deferredInstallPrompt.userChoice; deferredInstallPrompt = null; state.pwaInstallAvailable = false; render(); });
+  const assistantQuestion = document.querySelector('#assistant-question');
+  const askAssistant = document.querySelector('#ask-assistant');
+  if (askAssistant && assistantQuestion) askAssistant.addEventListener('click', () => { state.assistantAnswer = assistantResponse(assistantQuestion.value || ''); render(); });
   const theme = document.querySelector('#theme-setting');
   if (theme) theme.addEventListener('change', (event) => { state.settings.theme = event.target.value; persistSettings(); render(); });
   document.querySelectorAll('[data-setting]').forEach((button) => button.addEventListener('click', async () => {
@@ -601,6 +746,17 @@ async function loadMonitorHistory() {
   }
 }
 
+async function loadSystemStatus() {
+  try {
+    const [healthResponse, pushResponse] = await Promise.all([fetch('/api/health', { headers: { accept: 'application/json' } }), fetch('/api/push/public-key', { headers: { accept: 'application/json' } })]);
+    state.systemStatus = { loading: false, health: healthResponse.ok ? await healthResponse.json() : null, push: pushResponse.ok ? await pushResponse.json() : null };
+    if (['security', 'admin'].includes(state.view)) render();
+  } catch {
+    state.systemStatus = { loading: false, health: null, push: null };
+  }
+}
+
 if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
 render();
 loadLiveFeeds();
+loadSystemStatus();

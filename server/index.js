@@ -20,6 +20,9 @@ const VAPID_PUBLIC_KEY = process.env.VAPID_PUBLIC_KEY || '';
 const VAPID_PRIVATE_KEY = process.env.VAPID_PRIVATE_KEY || '';
 const VAPID_SUBJECT = process.env.VAPID_SUBJECT || 'mailto:admin@updatehub.local';
 const PUSH_ENABLED = Boolean(VAPID_PUBLIC_KEY && VAPID_PRIVATE_KEY);
+const RATE_LIMIT_WINDOW_MS = 60 * 1000;
+const RATE_LIMIT_MAX = 120;
+const requestBuckets = new Map();
 
 if (PUSH_ENABLED) webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
 
@@ -42,6 +45,22 @@ const SOURCE_DEFINITIONS = {
 };
 
 const cache = new Map();
+
+function requestKey(request) {
+  return request.socket.remoteAddress || 'unknown-client';
+}
+
+function withinRateLimit(request) {
+  const now = Date.now();
+  const key = requestKey(request);
+  const bucket = requestBuckets.get(key);
+  if (!bucket || now - bucket.startedAt >= RATE_LIMIT_WINDOW_MS) {
+    requestBuckets.set(key, { startedAt: now, count: 1 });
+    return true;
+  }
+  bucket.count += 1;
+  return bucket.count <= RATE_LIMIT_MAX;
+}
 
 async function readJsonFile(path, fallback) {
   try {
@@ -306,9 +325,24 @@ function sendJson(response, statusCode, body) {
   response.writeHead(statusCode, {
     'content-type': 'application/json; charset=utf-8',
     'cache-control': 'no-store',
-    'access-control-allow-origin': '*'
+    'access-control-allow-origin': '*',
+    'x-content-type-options': 'nosniff',
+    'referrer-policy': 'strict-origin-when-cross-origin',
+    'permissions-policy': 'camera=(), microphone=(), geolocation=()',
+    'x-frame-options': 'DENY'
   });
   response.end(payload);
+}
+
+function securityHeaders(contentType) {
+  return {
+    'content-type': contentType,
+    'x-content-type-options': 'nosniff',
+    'referrer-policy': 'strict-origin-when-cross-origin',
+    'permissions-policy': 'camera=(), microphone=(), geolocation=()',
+    'x-frame-options': 'DENY',
+    'cross-origin-opener-policy': 'same-origin'
+  };
 }
 
 function safeStaticPath(pathname) {
@@ -322,7 +356,7 @@ async function serveStatic(response, pathname) {
   if (!filePath || !existsSync(filePath)) {
     const fallback = join(DIST, 'index.html');
     if (existsSync(fallback)) {
-      response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+      response.writeHead(200, securityHeaders('text/html; charset=utf-8'));
       createReadStream(fallback).pipe(response);
       return;
     }
@@ -330,19 +364,20 @@ async function serveStatic(response, pathname) {
     return;
   }
   const contentTypes = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png' };
-  response.writeHead(200, { 'content-type': contentTypes[extname(filePath)] || 'application/octet-stream' });
+  response.writeHead(200, securityHeaders(contentTypes[extname(filePath)] || 'application/octet-stream'));
   createReadStream(filePath).pipe(response);
 }
 
 const server = http.createServer(async (request, response) => {
   const url = new URL(request.url || '/', `http://${request.headers.host || 'localhost'}`);
   if (request.method === 'OPTIONS') {
-    response.writeHead(204, { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET, POST, OPTIONS', 'access-control-allow-headers': 'content-type' });
+    response.writeHead(204, { ...securityHeaders('text/plain; charset=utf-8'), 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET, POST, OPTIONS', 'access-control-allow-headers': 'content-type' });
     response.end();
     return;
   }
   try {
     if (!['GET', 'POST'].includes(request.method)) return sendJson(response, 405, { error: 'Méthode non autorisée' });
+    if (url.pathname.startsWith('/api/') && !withinRateLimit(request)) return sendJson(response, 429, { error: 'Trop de requêtes. Réessayez plus tard.' });
     if (url.pathname === '/api/health') {
       return sendJson(response, 200, { status: 'ok', service: 'updatehub-api', uptimeSeconds: Math.round((Date.now() - startedAt) / 1000), connectors: Object.keys(SOURCE_DEFINITIONS) });
     }
@@ -368,7 +403,8 @@ const server = http.createServer(async (request, response) => {
     if (url.pathname.startsWith('/api/')) return sendJson(response, 404, { error: 'Route API inconnue' });
     return serveStatic(response, url.pathname);
   } catch (error) {
-    return sendJson(response, 500, { error: error instanceof Error ? error.message : 'Erreur interne' });
+    console.error('Request failed:', request.method, url.pathname, error instanceof Error ? error.message : 'unknown error');
+    return sendJson(response, 500, { error: 'Erreur interne. Réessayez plus tard.' });
   }
 });
 
