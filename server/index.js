@@ -20,6 +20,9 @@ const VAPID_PUBLIC_KEY = process.env.VAPID_PUBLIC_KEY || '';
 const VAPID_PRIVATE_KEY = process.env.VAPID_PRIVATE_KEY || '';
 const VAPID_SUBJECT = process.env.VAPID_SUBJECT || 'mailto:admin@updatehub.local';
 const PUSH_ENABLED = Boolean(VAPID_PUBLIC_KEY && VAPID_PRIVATE_KEY);
+const OPENAI_API_KEY = process.env.OPENAI_API_KEY || '';
+const OPENAI_API_BASE = (process.env.OPENAI_API_BASE || 'https://api.openai.com').replace(/\/$/, '');
+const VIRTUAL_ASSISTANT_MODEL = process.env.VIRTUAL_ASSISTANT_MODEL || 'gpt-4o-mini';
 const RATE_LIMIT_WINDOW_MS = 60 * 1000;
 const RATE_LIMIT_MAX = 120;
 const requestBuckets = new Map();
@@ -77,6 +80,27 @@ async function parseJsonBody(request) {
     if (body.length > 128 * 1024) throw new Error('Corps de requête trop volumineux');
   }
   return JSON.parse(body || '{}');
+}
+
+async function virtualAssistant(body) {
+  if (!OPENAI_API_KEY) return { status: 503, body: { error: 'Assistant IA distant non configuré. Le mode hors ligne reste disponible.' } };
+  const question = typeof body?.question === 'string' ? body.question.trim().slice(0, 1200) : '';
+  if (!question) return { status: 400, body: { error: 'Question manquante' } };
+  const context = typeof body?.context === 'string' ? body.context.slice(0, 1600) : 'État non fourni';
+  const response = await fetch(`${OPENAI_API_BASE}/v1/chat/completions`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${OPENAI_API_KEY}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ model: VIRTUAL_ASSISTANT_MODEL, temperature: 0.2, max_tokens: 220, messages: [
+      { role: 'system', content: 'Tu es le technicien pédagogique du PC virtuel UpdateHub. Réponds en français, brièvement, sans prétendre contrôler un vrai ordinateur, sans demander de données personnelles et sans proposer d’action dangereuse.' },
+      { role: 'user', content: `État simulé : ${context}\nQuestion : ${question}` }
+    ] }),
+    signal: AbortSignal.timeout(15000)
+  });
+  if (!response.ok) throw new Error(`IA HTTP ${response.status}`);
+  const payload = await response.json();
+  const answer = payload.choices?.[0]?.message?.content?.trim();
+  if (!answer) throw new Error('Réponse IA vide');
+  return { status: 200, body: { answer, model: VIRTUAL_ASSISTANT_MODEL } };
 }
 
 function validSubscription(subscription) {
@@ -396,6 +420,15 @@ const server = http.createServer(async (request, response) => {
       if (typeof body.endpoint !== 'string') return sendJson(response, 400, { error: 'Endpoint push manquant' });
       await removeSubscription(body.endpoint);
       return sendJson(response, 200, { ok: true, subscribed: false });
+    }
+    if (url.pathname === '/api/virtual-assistant' && request.method === 'POST') {
+      try {
+        const result = await virtualAssistant(await parseJsonBody(request));
+        return sendJson(response, result.status, result.body);
+      } catch (error) {
+        console.error('Virtual assistant unavailable:', error instanceof Error ? error.message : 'unknown error');
+        return sendJson(response, 503, { error: 'Assistant IA distant indisponible. Le mode hors ligne reste disponible.' });
+      }
     }
     if (url.pathname === '/api/feeds') return sendJson(response, 200, await allFeeds());
     const feedMatch = url.pathname.match(/^\/api\/feeds\/([a-z-]+)$/);

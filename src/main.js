@@ -244,7 +244,8 @@ const state = {
   assistantAnswer: '',
   diagnostic: null,
   systemStatus: { loading: true, health: null, push: null },
-  pwaInstallAvailable: false
+  pwaInstallAvailable: false,
+  virtualPc: JSON.parse(localStorage.getItem('updatehub-virtual-pc') || 'null') || { powered: false, booting: false, window: 'welcome', notes: '', wallpaper: 'grid', issue: 'boot', solved: false, points: 0, lesson: 'cpu', assistant: '' }
 };
 
 const app = document.querySelector('#app');
@@ -312,6 +313,7 @@ function renderShell(content) {
           ${navItem('files', '□', 'Inspecteur de fichiers')}
           ${navItem('compatibility', '◇', 'Compatibilité')}
           ${navItem('radar', '◌', 'Update Radar')}
+          ${navItem('virtual-pc', '▣', 'PC virtuel')}
           ${navItem('assistant', 'AI', 'Assistant')}
           ${navItem('monitor', '◌', 'Surveillance')}
         </nav>
@@ -553,6 +555,29 @@ function downloadsView() {
   return `<section class="page-header"><div><div class="eyebrow small">DISTRIBUTION OFFICIELLE</div><h1>Télécharger UpdateHub</h1><p>Cette page ne présente que les modes de distribution réellement disponibles.</p></div><span class="safe-chip"><span>✓</span> Sources contrôlées</span></section><section class="download-grid"><article class="settings-card download-card"><div class="download-icon">WEB</div><h2>PWA installable</h2><p>Version web actuelle, installable depuis Chrome ou Safari selon l’appareil. Service worker et cache hors connexion actifs.</p><strong>Version ${esc(document.querySelector('meta[name="app-version"]')?.content || '0.1.0')}</strong>${state.pwaInstallAvailable ? '<button class="primary-btn full" id="install-pwa">Installer maintenant</button>' : '<p class="download-note">Utilisez le menu du navigateur : « Installer l’application » ou « Ajouter à l’écran d’accueil ».</p>'}</article><article class="settings-card download-card unavailable"><div class="download-icon">APK</div><h2>Application Android native</h2><p>Aucun APK officiel signé et vérifié n’est actuellement publié dans ce projet.</p><span class="result-count">Non disponible — aucun faux téléchargement</span></article><article class="settings-card download-card unavailable"><div class="download-icon">iOS</div><h2>Application iPhone native</h2><p>Aucune application App Store officielle n’est actuellement publiée. Sur iPhone, utilisez l’installation PWA depuis Safari.</p><span class="result-count">App Store non publié</span></article></section><section class="security-note"><span class="shield">i</span><div><strong>Installation sûre</strong><p>Un APK ne sera ajouté que lorsqu’un artefact signé, son empreinte SHA-256, son éditeur et sa procédure de mise à jour auront été vérifiés.</p></div></section>`;
 }
 
+function saveVirtualPc() {
+  localStorage.setItem('updatehub-virtual-pc', JSON.stringify(state.virtualPc));
+}
+
+function virtualPcView() {
+  const pc = state.virtualPc;
+  const bootLabel = pc.booting ? 'Démarrage en cours…' : pc.powered ? 'Système virtuel prêt' : 'PC virtuel arrêté';
+  const lessons = { cpu: ['Processeur', 'Le processeur exécute les instructions et coordonne les tâches.'], ram: ['Mémoire vive', 'La RAM conserve temporairement les données des programmes ouverts.'], cooling: ['Refroidissement', 'Les ventilateurs évacuent la chaleur produite par le processeur et la carte graphique.'], connectors: ['Connecteurs', 'Les ports relient les périphériques au PC. Dans ce laboratoire, toutes les manipulations sont simulées.'] };
+  const lesson = lessons[pc.lesson] || lessons.cpu;
+  const windows = pc.powered ? `<div class="virtual-window ${pc.window === 'welcome' ? 'is-active' : ''}"><div class="virtual-window-bar"><strong>Centre de contrôle</strong><button data-vpc-window="close">×</button></div><h3>Bienvenue dans le PC virtuel</h3><p>Explorez les composants, ouvrez le bloc-notes et lancez un diagnostic fictif. Rien n’accède à votre appareil réel.</p><div class="vpc-stat-grid"><span><b>CPU</b><em>42 °C</em></span><span><b>RAM</b><em>5,8 / 16 Go</em></span><span><b>SSD</b><em>68 % libre</em></span></div></div>${pc.window === 'notepad' ? `<div class="virtual-window is-active"><div class="virtual-window-bar"><strong>Bloc-notes</strong><button data-vpc-window="close">×</button></div><textarea id="vpc-notes" placeholder="Écrivez dans le bloc-notes virtuel…">${esc(pc.notes)}</textarea></div>` : ''}${pc.window === 'files' ? `<div class="virtual-window is-active"><div class="virtual-window-bar"><strong>Explorateur simulé</strong><button data-vpc-window="close">×</button></div><div class="fake-file">▰ Documents <small>3 éléments</small></div><div class="fake-file">▰ Cours informatique <small>6 leçons</small></div><div class="fake-file">▰ Diagnostic.log <small>simulation</small></div></div>` : ''}` : `<div class="virtual-off"><div class="power-symbol">⏻</div><h2>${pc.booting ? 'Initialisation des composants…' : 'Appuyez sur le bouton pour démarrer'}</h2><p>${pc.booting ? 'Ventilateurs, voyants et écran de démarrage sont simulés.' : 'Cette expérience reste entièrement virtuelle et sans accès au système réel.'}</p></div>`;
+  return `<section class="page-header"><div><div class="eyebrow small">UPDATEHUB VIRTUAL LAB</div><h1>PC virtuel interactif</h1><p>Un ordinateur pédagogique simulé pour apprendre, diagnostiquer et explorer sans modifier l’appareil réel.</p></div><span class="safe-chip"><span>✓</span> Simulation sans risque</span></section>
+    <section class="virtual-pc-layout"><article class="virtual-monitor wallpaper-${pc.wallpaper}"><div class="monitor-led ${pc.powered ? 'on' : ''}"></div><div class="virtual-screen ${pc.powered ? 'powered' : ''}">${windows}</div><div class="taskbar">${pc.powered ? '<button data-vpc-window="welcome">Accueil</button><button data-vpc-window="files">Fichiers</button><button data-vpc-window="notepad">Bloc-notes</button><span>CPU 42 °C · RAM 36 %</span>' : '<span>Écran hors tension</span>'}</div></article><aside class="virtual-controls settings-card"><div class="setting-group-title">CONSOLE DE SIMULATION</div><button class="primary-btn full" id="vpc-power">${pc.powered ? 'Éteindre le PC virtuel' : 'Démarrer le PC virtuel'}</button><div class="vpc-control-row"><button class="ghost-btn" data-vpc-window="files" ${pc.powered ? '' : 'disabled'}>Explorateur</button><button class="ghost-btn" data-vpc-window="notepad" ${pc.powered ? '' : 'disabled'}>Bloc-notes</button></div><label class="field-label">Fond d’écran<select id="vpc-wallpaper"><option value="grid" ${pc.wallpaper === 'grid' ? 'selected' : ''}>Grille technique</option><option value="aurora" ${pc.wallpaper === 'aurora' ? 'selected' : ''}>Aurore</option><option value="terminal" ${pc.wallpaper === 'terminal' ? 'selected' : ''}>Terminal</option></select></label><div class="virtual-status"><span class="status-indicator ${pc.powered ? 'ok' : 'unknown'}"></span><strong>${bootLabel}</strong><small>Température et composants : valeurs simulées, non mesurées.</small></div></aside></section>
+    <section class="virtual-modules"><article class="settings-card"><div class="setting-group-title">MODE APPRENTISSAGE</div><h2>${lesson[0]}</h2><p>${lesson[1]}</p><div class="lesson-buttons">${Object.entries(lessons).map(([key, value]) => `<button class="${pc.lesson === key ? 'selected' : ''}" data-vpc-lesson="${key}">${value[0]}</button>`).join('')}</div></article><article class="settings-card"><div class="setting-group-title">MODE DIAGNOSTIC</div><h2>${pc.solved ? 'Diagnostic réussi' : 'Panne fictive : ' + ({ boot: 'démarrage', temperature: 'température', memory: 'mémoire', network: 'connexion' }[pc.issue] || 'démarrage')}</h2><p>${pc.solved ? 'Le simulateur confirme la résolution. Vous pouvez recommencer avec une autre panne.' : 'Le simulateur attend une action pédagogique. L’assistant peut donner un indice, mais seul le simulateur valide la résolution.'}</p><div class="lesson-buttons"><button data-vpc-issue="boot">Démarrage</button><button data-vpc-issue="temperature">Température</button><button data-vpc-issue="memory">Mémoire</button><button data-vpc-issue="network">Connexion</button></div><button class="ghost-btn full" id="vpc-solve">${pc.solved ? 'Recommencer le diagnostic' : 'Simuler la résolution'}</button></article></section>
+    <section class="virtual-assistant-card settings-card"><div><div class="setting-group-title">ASSISTANT TECHNICIEN IA</div><h2>Un guide pour comprendre ce que vous voyez</h2><p>${esc(pc.assistant || 'Le mode hors ligne répond immédiatement. Si OPENAI_API_KEY est configurée côté serveur, une réponse IA distante peut être demandée sans exposer la clé.')}</p></div><div class="lesson-buttons"><button data-vpc-ask="Explique-moi ce que je vois.">Explique-moi ce que je vois</button><button data-vpc-ask="Aide-moi à démarrer le PC.">Aide-moi à démarrer</button><button data-vpc-ask="Explique-moi les composants.">Explique les composants</button></div></section>`;
+}
+
+function virtualPcOfflineAnswer(question) {
+  const text = question.toLowerCase();
+  if (text.includes('démarrer')) return 'Appuyez sur Démarrer le PC virtuel. Le démarrage, les ventilateurs, les voyants et l’écran sont simulés uniquement.';
+  if (text.includes('composant')) return 'Le processeur exécute les instructions, la RAM garde les données temporaires, le stockage conserve les fichiers et le refroidissement évacue la chaleur.';
+  return `Vous voyez le ${state.virtualPc.powered ? 'bureau virtuel allumé' : 'PC virtuel arrêté'}. Ouvrez une fenêtre depuis la barre des tâches, puis choisissez une leçon ou un diagnostic fictif.`;
+}
+
 function assistantResponse(question) {
   const text = question.toLowerCase();
   if (text.includes('fichier') || text.includes('apk') || text.includes('firmware')) return 'Utilisez Inspecteur de fichiers pour calculer le SHA-256 localement. UpdateHub ne certifie pas automatiquement la provenance, ne télécharge pas le fichier et ne l’installe jamais.';
@@ -577,7 +602,7 @@ function adminView() {
 
 function render() {
   document.documentElement.dataset.theme = state.settings.theme;
-  const content = state.view === 'catalogue' ? catalogueView() : state.view === 'monitor' ? monitoringView() : state.view === 'device' ? deviceView() : state.view === 'diagnostic' ? diagnosticView() : state.view === 'files' ? fileInspectorView() : state.view === 'compatibility' ? compatibilityView() : state.view === 'radar' ? radarView() : state.view === 'security' ? securityView() : state.view === 'downloads' ? downloadsView() : state.view === 'assistant' ? assistantView() : state.view === 'admin' ? adminView() : state.view === 'help' ? helpView() : state.view === 'settings' ? settingsView() : homeView();
+  const content = state.view === 'catalogue' ? catalogueView() : state.view === 'monitor' ? monitoringView() : state.view === 'device' ? deviceView() : state.view === 'diagnostic' ? diagnosticView() : state.view === 'files' ? fileInspectorView() : state.view === 'compatibility' ? compatibilityView() : state.view === 'radar' ? radarView() : state.view === 'virtual-pc' ? virtualPcView() : state.view === 'security' ? securityView() : state.view === 'downloads' ? downloadsView() : state.view === 'assistant' ? assistantView() : state.view === 'admin' ? adminView() : state.view === 'help' ? helpView() : state.view === 'settings' ? settingsView() : homeView();
   renderShell(content);
   bindViewEvents();
   renderMonitoringCharts();
@@ -632,6 +657,18 @@ function bindViewEvents() {
   if (clearFile) clearFile.addEventListener('click', () => { state.fileInspection = null; localStorage.removeItem('updatehub-last-file'); render(); });
   const installPwa = document.querySelector('#install-pwa');
   if (installPwa) installPwa.addEventListener('click', async () => { if (!deferredInstallPrompt) return; deferredInstallPrompt.prompt(); await deferredInstallPrompt.userChoice; deferredInstallPrompt = null; state.pwaInstallAvailable = false; render(); });
+  const vpcPower = document.querySelector('#vpc-power');
+  if (vpcPower) vpcPower.addEventListener('click', () => { if (state.virtualPc.powered) { state.virtualPc.powered = false; state.virtualPc.booting = false; saveVirtualPc(); render(); return; } state.virtualPc.booting = true; saveVirtualPc(); render(); setTimeout(() => { state.virtualPc.booting = false; state.virtualPc.powered = true; state.virtualPc.points = Math.max(state.virtualPc.points, 10); saveVirtualPc(); render(); showToast('PC virtuel démarré'); }, 900); });
+  document.querySelectorAll('[data-vpc-window]').forEach((button) => button.addEventListener('click', () => { if (!state.virtualPc.powered) return; state.virtualPc.window = button.dataset.vpcWindow === 'close' ? 'welcome' : button.dataset.vpcWindow; saveVirtualPc(); render(); }));
+  document.querySelectorAll('[data-vpc-lesson]').forEach((button) => button.addEventListener('click', () => { state.virtualPc.lesson = button.dataset.vpcLesson; state.virtualPc.points += 5; saveVirtualPc(); render(); }));
+  document.querySelectorAll('[data-vpc-issue]').forEach((button) => button.addEventListener('click', () => { state.virtualPc.issue = button.dataset.vpcIssue; state.virtualPc.solved = false; saveVirtualPc(); render(); }));
+  const vpcSolve = document.querySelector('#vpc-solve');
+  if (vpcSolve) vpcSolve.addEventListener('click', () => { state.virtualPc.solved = !state.virtualPc.solved; if (state.virtualPc.solved) state.virtualPc.points += 25; saveVirtualPc(); render(); showToast(state.virtualPc.solved ? 'Diagnostic simulé réussi' : 'Nouveau diagnostic prêt'); });
+  const vpcWallpaper = document.querySelector('#vpc-wallpaper');
+  if (vpcWallpaper) vpcWallpaper.addEventListener('change', (event) => { state.virtualPc.wallpaper = event.target.value; saveVirtualPc(); render(); });
+  const vpcNotes = document.querySelector('#vpc-notes');
+  if (vpcNotes) vpcNotes.addEventListener('input', (event) => { state.virtualPc.notes = event.target.value.slice(0, 5000); saveVirtualPc(); });
+  document.querySelectorAll('[data-vpc-ask]').forEach((button) => button.addEventListener('click', async () => { const question = button.dataset.vpcAsk; state.virtualPc.assistant = virtualPcOfflineAnswer(question); saveVirtualPc(); render(); try { const response = await fetch('/api/virtual-assistant', { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify({ question, context: `PC ${state.virtualPc.powered ? 'allumé' : 'éteint'}, leçon ${state.virtualPc.lesson}, diagnostic ${state.virtualPc.issue}, points ${state.virtualPc.points}` }) }); const payload = await response.json(); if (response.ok && payload.answer) { state.virtualPc.assistant = payload.answer; saveVirtualPc(); render(); } } catch { /* Le mode hors ligne reste affiché. */ } }));
   const assistantQuestion = document.querySelector('#assistant-question');
   const askAssistant = document.querySelector('#ask-assistant');
   if (askAssistant && assistantQuestion) askAssistant.addEventListener('click', () => { state.assistantAnswer = assistantResponse(assistantQuestion.value || ''); render(); });
