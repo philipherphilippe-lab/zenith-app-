@@ -314,7 +314,7 @@ function renderShell(content) {
     <div class="app-shell">
       <aside class="sidebar">
         <div class="brand-lockup">
-          <div class="brand-mark"><span></span><span></span><span></span></div>
+          <div class="brand-mark" aria-label="Logo UpdateHub" role="img"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 5.5 31.2 12v13L20 31.5 8.8 25V12L20 5.5Z"/><path d="m14 9 12 22M26 9 14 31M9 18.5h22"/></svg></div>
           <div><div class="brand-name">UpdateHub</div><div class="brand-caption">OFFICIAL TRACKER</div></div>
         </div>
         <div class="sidebar-label">ESPACE DE TRAVAIL</div>
@@ -345,7 +345,7 @@ function renderShell(content) {
       </aside>
       <main class="main-content">
         <header class="topbar">
-          <div class="mobile-brand"><div class="brand-mark"><span></span><span></span><span></span></div><strong>UpdateHub</strong></div>
+          <div class="mobile-brand"><div class="brand-mark" aria-label="Logo UpdateHub" role="img"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 5.5 31.2 12v13L20 31.5 8.8 25V12L20 5.5Z"/><path d="m14 9 12 22M26 9 14 31M9 18.5h22"/></svg></div><strong>UpdateHub</strong></div>
           <div class="topbar-status"><span class="live-dot"></span> ${feedMode === 'live' ? 'Flux serveur actualisés' : 'Catalogue local'} <strong>${feedMode === 'live' ? 'maintenant' : 'repli sécurisé'}</strong></div>
           <label class="global-search"><span>⌕</span><input id="global-search" type="search" value="${esc(state.query)}" placeholder="Rechercher un appareil…" aria-label="Recherche globale" /></label>
           <button class="device-pill" data-view="device"><span class="device-pill-icon">${state.device.icon}</span><span><small>APPAREIL SÉLECTIONNÉ</small>${esc(state.device.brand)} ${esc(state.device.model)}</span><b>⌄</b></button>
